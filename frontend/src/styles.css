@@ -692,12 +692,8 @@ h2 {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.tribute-wall-filter label {
-  gap: 0.28rem;
-  font-size: 0.82rem;
-}
-
 .tribute-wall-filter select {
+  width: 100%;
   min-height: 40px;
   padding: 0.44rem 0.58rem;
 }
@@ -2575,27 +2571,26 @@ textarea {
   }
 
   .tribute-wall-toolbar {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 0.7rem;
+    align-items: center;
+    flex-direction: row;
+    gap: 0.75rem;
     margin-bottom: 0.9rem;
   }
 
-  .tribute-wall-filter {
-    align-self: flex-start;
-    flex-basis: auto;
-    width: auto;
-    max-width: 100%;
+  .tribute-wall-toolbar .section-head {
+    min-width: 0;
   }
 
-  .tribute-wall-filter label {
-    align-items: center;
-    grid-template-columns: auto minmax(130px, 150px);
-    gap: 0.55rem;
+  .tribute-wall-filter {
+    align-self: auto;
+    flex: 0 0 clamp(104px, 35vw, 132px);
+    width: clamp(104px, 35vw, 132px);
+    margin-left: auto;
   }
 
   .tribute-wall-filter select {
-    width: 100%;
+    min-height: 38px;
+    padding: 0.4rem 0.55rem;
   }
 
   .hero-photo-float {

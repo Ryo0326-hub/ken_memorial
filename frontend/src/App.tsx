@@ -557,22 +557,20 @@ function TributesPage() {
         </div>
 
         <div className="filters tribute-wall-filter">
-          <label>
-            <span className="tribute-wall-filter__label">Author Visibility</span>
-            <select
-              value={filters.anonymous}
-              onChange={(event) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  anonymous: event.target.value as TributeFilters["anonymous"]
-                }))
-              }
-            >
-              <option value="all">All</option>
-              <option value="false">Named</option>
-              <option value="true">Anonymous</option>
-            </select>
-          </label>
+          <select
+            aria-label="Filter tributes by author visibility"
+            value={filters.anonymous}
+            onChange={(event) =>
+              setFilters((prev) => ({
+                ...prev,
+                anonymous: event.target.value as TributeFilters["anonymous"]
+              }))
+            }
+          >
+            <option value="all">All</option>
+            <option value="false">Named</option>
+            <option value="true">Anonymous</option>
+          </select>
         </div>
       </div>
 
