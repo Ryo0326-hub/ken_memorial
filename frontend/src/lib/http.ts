@@ -33,8 +33,11 @@ function field(value: unknown, key: string): unknown {
 /** FastAPI validation errors, HTTPException detail, and plain proxy errors share one decoder. */
 async function errorMessage(response: Response, fallback: string, signal?: AbortSignal | null): Promise<string> {
   try {
-    const contentType = response.headers.get("content-type") ?? "";
-    if (contentType.includes("application/json") || contentType.includes("+json")) {
+    signal?.throwIfAborted();
+    const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    // Reverse proxies can return whole HTML error documents. Keep the UI message concise.
+    if (contentType === "text/html" || contentType === "application/xhtml+xml") return fallback;
+    if (contentType === "application/json" || contentType.endsWith("+json")) {
       const payload: unknown = await response.json();
       const detail = field(payload, "detail");
       const validation = Array.isArray(detail)

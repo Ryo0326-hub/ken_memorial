@@ -90,15 +90,14 @@ const PEN_STYLES: Array<{ value: WallPenStyle; label: string; className: string;
 ];
 type TributeStyleOverrides = Record<string, WallStyle>;
 
-function toStickyNoteStyle(value: string | null | undefined): CSSProperties {
-  const normalized = normalizeStickyNoteColor(value);
-  if (normalized === "sky") {
+function toStickyNoteStyle(value: WallNoteColor): CSSProperties {
+  if (value === "sky") {
     return {
       "--note-top": "#d3eff7",
       "--note-bottom": "#acd7e5"
     } as CSSProperties;
   }
-  if (normalized === "lavender") {
+  if (value === "lavender") {
     return {
       "--note-top": "#ece4fa",
       "--note-bottom": "#d9cbed"
@@ -492,7 +491,7 @@ function TributesPage() {
           ))
         ) : (
           tributes.map((tribute) => {
-            const noteTone = normalizeStickyNoteColor(tribute.sticky_note_color);
+            const noteTone = tribute.sticky_note_color;
             const imageUrl = getTributeImageUrl(tribute);
             const isTruncated = tribute.content.length > 180;
             return (
@@ -588,7 +587,7 @@ function TributesPage() {
               <X aria-hidden="true" />
             </button>
             <article
-              className={`tribute-card tribute-card--expanded note-${normalizeStickyNoteColor(expandedTribute.sticky_note_color)} pen-${expandedTribute.pen_style}`}
+              className={`tribute-card tribute-card--expanded note-${expandedTribute.sticky_note_color} pen-${expandedTribute.pen_style}`}
               style={toStickyNoteStyle(expandedTribute.sticky_note_color)}
             >
               {expandedTribute.is_featured ? (

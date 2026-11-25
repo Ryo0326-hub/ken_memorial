@@ -36,7 +36,7 @@ Signatures represent the client/server contract at compile time. They are not ru
 - `message` and `memory_recollection` are real wire types. The legacy aliases `birthday` and `yearly_letter` are accepted at ingress and normalize to `message`. True memory recollections retain their canonical type and decorations. The wall still uses the same message layout; no retired editor or route is revived.
 - The backend permits `sunshine`, `blossom`, `sky`, `mint`, `lavender` and `gel` pen style. Wall display maps historical styles to the existing palette, separately from the wire contract. Admin DTOs retain the actual server values.
 - Public reads have no contributor-private, moderation or AI-review fields in the TypeScript DTO. Successful POST receipts still use the broader backend `Tribute` schema; no server response changes are made here.
-- The shared decoder intentionally makes chat and AI-governance validation errors readable, and catches network rejection in activation and feedback review handlers. Protected 401/403 invokes the existing logout callback and throws a consistent session-expiry error. Login/public 401/403 retains its own response message. No session-storage migration or new retry behavior is introduced.
+- The shared decoder intentionally makes chat and AI-governance validation errors readable, falls back to a concise message for HTML proxy error documents, and catches network rejection in activation and feedback review handlers. Protected 401/403 invokes the existing logout callback and throws a consistent session-expiry error. Login/public 401/403 retains its own response message. No session-storage migration or new retry behavior is introduced.
 - Explicit null versus omission is preserved in PATCH/JSON serialization. Commands that previously ignored success bodies still do so. Chat accepts NDJSON without premature JSON decoding. Report text is attached only with the existing explicit opt-in.
 
 ## Verification on the recovered Phase 0 snapshot
@@ -44,15 +44,15 @@ Signatures represent the client/server contract at compile time. They are not ru
 | Check | Result |
 | --- | --- |
 | Backend offline (`python -m pytest -q`) | 95 passed; 2 PostgreSQL tests deselected |
-| Frontend (`npm test`) | 44 passed across 7 files (was 8 across 2 files) |
+| Frontend (`npm test`) | 47 passed across 7 files (was 8 across 2 files) |
 | Production (`npm run build`) | TypeScript and Vite passed; compile-time privacy checks pass |
 | Browser configuration TypeScript check | Passed |
-| Playwright (`npm run test:e2e`) | Build succeeded; preview server blocked by `listen EPERM` on 127.0.0.1:4173, so no Phase 1 browser cases ran |
+| Playwright (`npm run test:e2e`) | Build succeeded; preview server blocked by `listen EPERM` on 127.0.0.1:4173, so no Phase 1 browser cases ran. Standalone offline Chromium launch also denied Mach-port bootstrap |
 | PostgreSQL, hosted CI | Phase 0 gates remain unverified; no backend application or migration changes in Phase 1 |
 
-New tests cover headers/base URL, error shapes/status, network and body-read cancellation, untouched NDJSON/empty command success, taxonomies and privacy typing, admin null patch/quick action, login retry, persona draft/edit/activation/review, memory command payloads, image URLs, chat error/retry/cancel and feedback consent. The validation-array UI regression was observed failing before the transport replacement and passes afterward. Existing UI tests still pass.
+New tests cover headers/base URL, error shapes/status, network and body-read cancellation, untouched NDJSON/empty command success, taxonomies and privacy typing, admin null patch/quick action, login retry, persona draft/edit/activation/review, memory command payloads, image URLs, chat error/retry/cancel and feedback consent. The validation-array UI regression was observed failing before the transport replacement and passes afterward. Existing UI tests still pass. A fresh reviewer found HTML error-body display and redundant wall-color normalization. Both were corrected; regression tests for HTML status/fallback and case-insensitive JSON MIME handling failed before the fix and pass afterward.
 
-Bundle reference: JS 205.42 kB (64.93 kB gzip), CSS 50.14 kB (12.34 kB gzip). Phase 0 JS was 205.30 kB (64.75 kB gzip); CSS unchanged. This is a maintainability refactor, not a performance optimization. Source still emits the existing Vite future native-loader warning.
+Bundle reference: JS 205.51 kB (64.97 kB gzip), CSS 50.14 kB (12.34 kB gzip). Phase 0 JS was 205.30 kB (64.75 kB gzip); CSS unchanged. This is a maintainability refactor, not a performance optimization. Source still emits the existing Vite future native-loader warning.
 
 The existing Phase 0 browser images are reference artifacts only; fresh screenshot comparison requires a runtime permitted to start the preview server. No production deployment or data change occurred.
 

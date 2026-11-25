@@ -30,3 +30,10 @@ phase must represent the backend's actual DTOs without silently changing the UI.
 - Characterization: `frontend/src/App.test.tsx`, memory-recollection test.
 - Existing schema tests retain legacy aliases and memory validation.
 - No data migration or stored-content rewrite is part of this decision.
+
+## Phase 1 implementation
+
+`frontend/src/features/tributes/adapters.ts` normalizes legacy aliases at ingress
+and projects current wall styles, preserving true memory-recollection types in
+canonical records. The wall continues rendering message cards for both types.
+See [Phase 1](../refactoring/PHASE1.md) for the verification and test contracts.

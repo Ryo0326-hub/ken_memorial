@@ -42,6 +42,9 @@ it.each([
 it.each([
   ["Gateway unavailable", "text/plain", "Gateway unavailable"],
   ["{invalid", "application/json", "Fallback"],
+  ['{"detail":"Denied"}', "Application/JSON; charset=utf-8", "Denied"],
+  ['{"message":"Unavailable"}', "application/problem+json", "Unavailable"],
+  ["<!doctype html><html><body>Proxy error</body></html>", "text/html; charset=utf-8", "Fallback"],
   ["  ", "text/plain", "Fallback"],
 ])("handles response body %s", async (body, contentType, message) => {
   mockApi(() => new Response(body, { status: 502, headers: { "Content-Type": contentType } }));
