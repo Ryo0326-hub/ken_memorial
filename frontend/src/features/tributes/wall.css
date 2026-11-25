@@ -1,0 +1,495 @@
+.tribute-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-content: center;
+  align-items: start;
+  grid-auto-rows: minmax(210px, auto);
+  grid-auto-flow: dense;
+  gap: 1.15rem 0.85rem;
+  padding-top: 0.8rem;
+}
+
+.tribute-loading {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.12rem;
+  margin: 0.4rem 0 0.05rem;
+  color: #fff7ea;
+  font-family: "Indie Flower", cursive;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 2px 3px rgba(49, 28, 13, 0.34);
+}
+
+.loading-dots {
+  display: inline-flex;
+  width: 1.2rem;
+}
+
+.loading-dots span {
+  display: inline-block;
+  animation: loading-dot 1.1s infinite ease-in-out;
+}
+
+.loading-dots span:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.loading-dots span:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+.tribute-card {
+  position: relative;
+  --note-top: #f6f1a6;
+  --note-bottom: #dfd07d;
+  background:
+    radial-gradient(circle at 12% 14%, rgba(255, 255, 255, 0.36) 0 12%, transparent 36%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.16) 0 1px,
+      rgba(78, 56, 38, 0.03) 1px 3px
+    ),
+    linear-gradient(168deg, var(--note-top), var(--note-bottom));
+  border: 1px solid rgba(137, 105, 58, 0.58);
+  border-radius: 4px 4px 10px 6px;
+  padding: 1rem 0.95rem 0.9rem;
+  box-shadow:
+    0 16px 20px rgba(51, 34, 20, 0.28),
+    2px 4px 0 rgba(127, 92, 56, 0.24),
+    inset 0 -10px 14px rgba(88, 64, 38, 0.16);
+  transform: rotate(-1.2deg);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+  height: max-content;
+  align-self: start;
+  overflow: visible;
+}
+
+.loading-tribute-card {
+  min-height: 220px;
+  pointer-events: none;
+  animation: loading-note-breathe 2.4s ease-in-out infinite;
+}
+
+.loading-tribute-card:nth-child(2n) {
+  animation-delay: 140ms;
+}
+
+.loading-tribute-card:nth-child(3n) {
+  animation-delay: 280ms;
+}
+
+.loading-note-lines {
+  display: grid;
+  gap: 0.82rem;
+  margin-top: 0.35rem;
+}
+
+.loading-note-line {
+  display: block;
+  width: 100%;
+  height: 1rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.18),
+    rgba(255, 255, 255, 0.58),
+    rgba(255, 255, 255, 0.18)
+  );
+  background-size: 180% 100%;
+  box-shadow: inset 0 0 0 1px rgba(92, 62, 35, 0.05);
+  animation: loading-shimmer 1.45s linear infinite;
+}
+
+.loading-note-line--title {
+  width: 64%;
+  height: 1.16rem;
+  margin-bottom: 0.15rem;
+}
+
+.loading-note-line--short {
+  width: 76%;
+}
+
+.loading-note-line--meta {
+  width: 46%;
+  height: 0.82rem;
+  margin-top: 0.62rem;
+  justify-self: end;
+}
+
+.note-double-row {
+  grid-row: span 2;
+}
+
+.tribute-card h3 {
+  margin: 0.35rem 0 0.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.tribute-card::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1deg);
+  width: 70px;
+  height: 18px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.44) 0 4px,
+      rgba(246, 241, 232, 0.56) 4px 8px
+    );
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: 2px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+}
+
+.tribute-card:nth-child(odd)::before {
+  --pin-light: #ffe769;
+  --pin-mid: #e2c118;
+  --pin-dark: #c89f0f;
+  --pin-border: rgba(133, 108, 18, 0.72);
+  top: -11px;
+  width: 13px;
+  height: 14px;
+  border-radius: 5px 5px 7px 7px;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(255, 255, 255, 0.82) 0 26%, transparent 31%),
+    radial-gradient(circle at 50% 28%, var(--pin-light) 0 36%, var(--pin-mid) 60%, var(--pin-dark) 100%),
+    linear-gradient(180deg, var(--pin-light) 0 32%, var(--pin-mid) 32% 74%, var(--pin-dark) 74% 100%),
+    linear-gradient(180deg, #eff3f8 0%, #a8b2bf 45%, #788291 100%);
+  background-size: 100% 100%, 100% 46%, 64% 100%, 1px 11px;
+  background-position: center center, 50% 0, 50% 0, 50% 100%;
+  background-repeat: no-repeat;
+  border: 1px solid var(--pin-border);
+  box-shadow:
+    0 8px 0 -6px rgba(93, 101, 112, 0.9),
+    0 1px 5px rgba(0, 0, 0, 0.24);
+}
+
+.tribute-card:nth-child(5n + 1)::before {
+  --pin-light: #ffe769;
+  --pin-mid: #e3c21a;
+  --pin-dark: #c5a010;
+  --pin-border: rgba(137, 110, 18, 0.72);
+}
+
+.tribute-card:nth-child(5n + 2)::before {
+  --pin-light: #4bda78;
+  --pin-mid: #2bb45a;
+  --pin-dark: #1f8e44;
+  --pin-border: rgba(32, 104, 53, 0.72);
+}
+
+.tribute-card:nth-child(5n + 3)::before {
+  --pin-light: #ff5bb3;
+  --pin-mid: #df2f8d;
+  --pin-dark: #b62370;
+  --pin-border: rgba(128, 30, 80, 0.72);
+}
+
+.tribute-card:nth-child(5n + 4)::before {
+  --pin-light: #5f8cff;
+  --pin-mid: #3a6ed7;
+  --pin-dark: #2f56ae;
+  --pin-border: rgba(43, 69, 130, 0.72);
+}
+
+.tribute-card:nth-child(5n)::before {
+  --pin-light: #f2f5f8;
+  --pin-mid: #d8e0ea;
+  --pin-dark: #b5c1d0;
+  --pin-border: rgba(109, 122, 136, 0.72);
+}
+
+.tribute-card::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(130, 102, 74, 0.22));
+  border-top: 1px solid rgba(110, 82, 57, 0.2);
+  border-left: 1px solid rgba(110, 82, 57, 0.2);
+  border-radius: 0 0 6px 0;
+  clip-path: polygon(100% 0, 0 100%, 100% 100%);
+  box-shadow: -2px -2px 4px rgba(81, 53, 34, 0.12);
+}
+
+.tribute-card:nth-child(2n) {
+  transform: rotate(1deg);
+}
+
+.tribute-card:nth-child(3n) {
+  transform: rotate(-0.4deg);
+}
+
+.tribute-card:nth-child(4n) {
+  transform: rotate(1.6deg);
+}
+
+.tribute-card:nth-child(odd):hover {
+  transform: rotate(0deg) translateY(-3px) scale(1.01);
+  box-shadow:
+    0 20px 28px rgba(43, 27, 15, 0.34),
+    2px 5px 0 rgba(127, 92, 56, 0.22),
+    inset 0 -10px 14px rgba(88, 64, 38, 0.2);
+}
+
+.photo-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(160, 132, 104, 0.58);
+  background: #fffaf1;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 5px rgba(246, 235, 219, 0.96),
+    inset 0 0 0 6px rgba(188, 158, 127, 0.28),
+    0 9px 18px rgba(43, 26, 16, 0.16);
+  padding: 0.48rem;
+  width: 100%;
+  cursor: zoom-in;
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.photo-frame:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 5px rgba(248, 239, 225, 0.98),
+    inset 0 0 0 6px rgba(188, 158, 127, 0.34),
+    0 14px 24px rgba(43, 26, 16, 0.2);
+}
+
+.card-photo-frame {
+  margin: 0.3rem 0 0.7rem;
+}
+
+.submit-photo-frame {
+  max-width: 420px;
+  margin-bottom: 0.8rem;
+}
+
+.framed-photo {
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  display: block;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.card-photo-frame .framed-photo {
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+}
+
+.photo-upload-preview {
+  display: grid;
+  grid-template-columns: minmax(200px, 420px) 1fr;
+  gap: 0.7rem;
+  align-items: start;
+}
+
+.upload-meta p {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.card-meta {
+  color: rgba(55, 38, 24, 0.82);
+  margin-top: 0.75rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.posted-date {
+  margin: 0.6rem 0 0;
+  text-align: right;
+  font-size: 0.8rem;
+  color: rgba(62, 44, 29, 0.72);
+}
+
+.chip-row {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.chip {
+  display: inline-block;
+  background: rgba(159, 79, 42, 0.12);
+  color: var(--accent-deep);
+  border-radius: 999px;
+  padding: 0.2rem 0.52rem;
+  font-size: 0.74rem;
+}
+
+.chip.feature {
+  background: rgba(47, 110, 73, 0.15);
+  color: var(--success);
+}
+
+.pen-classic,
+.pen-classic p,
+.pen-classic h3,
+.pen-classic .card-meta {
+  font-family: "Caveat", "Bradley Hand", "Comic Sans MS", cursive;
+}
+
+.pen-marker,
+.pen-marker p,
+.pen-marker h3,
+.pen-marker .card-meta {
+  font-family: "Patrick Hand", "Trebuchet MS", sans-serif;
+}
+
+.pen-fountain,
+.pen-fountain p,
+.pen-fountain h3,
+.pen-fountain .card-meta {
+  font-family: "Shadows Into Light", "Brush Script MT", cursive;
+}
+
+.pen-gel,
+.pen-gel p,
+.pen-gel h3,
+.pen-gel .card-meta {
+  font-family: "Kalam", "Segoe Print", cursive;
+}
+
+.note-sunshine {
+  --note-top: #f8efad;
+  --note-bottom: #e5d484;
+  border-color: rgba(168, 136, 58, 0.72);
+}
+
+.note-sky {
+  --note-top: #d3eff7;
+  --note-bottom: #acd7e5;
+  border-color: rgba(80, 131, 156, 0.58);
+}
+
+.note-blossom {
+  --note-top: #ffe0ea;
+  --note-bottom: #f0c1d2;
+  border-color: rgba(174, 105, 130, 0.55);
+}
+
+.note-mint {
+  --note-top: #dff1d4;
+  --note-bottom: #c7e2b5;
+  border-color: rgba(106, 153, 86, 0.55);
+}
+
+.note-lavender {
+  --note-top: #ece4fa;
+  --note-bottom: #d9cbed;
+  border-color: rgba(127, 106, 167, 0.52);
+}
+
+.tribute-card p {
+  font-size: 1.3rem;
+  line-height: 1.45;
+  color: rgba(39, 26, 16, 0.92);
+}
+
+.tribute-card__open {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+}
+
+.tribute-card__open:focus-visible {
+  border-radius: 5px;
+  outline: 3px solid rgba(48, 91, 116, 0.72);
+  outline-offset: 7px;
+}
+
+.tribute-card__preview-photo {
+  display: block;
+  cursor: pointer;
+}
+
+.tribute-card__expanded-photo {
+  cursor: default;
+}
+
+.tribute-card__read-more {
+  display: inline-block;
+  margin-top: 0.55rem;
+  border-bottom: 1px solid currentColor;
+  color: rgba(65, 48, 35, 0.72);
+  font-family: var(--font-handwritten, "Bradley Hand", "Segoe Print", cursive);
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+.tribute-detail-dialog {
+  width: min(680px, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  border: 0;
+  background: transparent;
+  padding: 1.4rem;
+}
+
+.tribute-detail-dialog::backdrop {
+  background: rgba(31, 20, 14, 0.64);
+  backdrop-filter: blur(5px);
+}
+
+.tribute-detail-dialog__frame {
+  position: relative;
+  padding: 0.65rem;
+}
+
+.tribute-detail-dialog__close {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(91, 67, 48, 0.28);
+  border-radius: 50%;
+  background: rgba(255, 253, 247, 0.94);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(42, 29, 20, 0.2);
+}
+
+.tribute-detail-dialog__close svg {
+  width: 19px;
+  height: 19px;
+}
+
+.tribute-card--expanded,
+.tribute-card--expanded:nth-child(2n),
+.tribute-card--expanded:nth-child(3n),
+.tribute-card--expanded:nth-child(4n) {
+  width: 100%;
+  transform: none;
+}
+
+.tribute-card--expanded p:not(.card-meta):not(.posted-date) {
+  white-space: pre-wrap;
+}
+
