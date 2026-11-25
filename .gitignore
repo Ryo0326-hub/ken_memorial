@@ -12,6 +12,10 @@ __pycache__/
 node_modules/
 dist/
 *.tsbuildinfo
+playwright-report/
+test-results/
+.worktrees/
+.superpowers/
 
 # Env
 .env

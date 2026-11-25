@@ -199,3 +199,9 @@ consented memories.
 2. Add backend integration tests for admin patch and visibility rules
 3. Add anti-spam/rate limiting and optional captcha
 4. Deploy staging on AWS with CI/CD and secret management
+
+## Refactoring baseline tests
+
+See [Phase 0 setup and verification](docs/refactoring/PHASE0.md) for isolated
+backend, frontend and disposable PostgreSQL commands, CI gates, screenshots
+and the compatibility decision.

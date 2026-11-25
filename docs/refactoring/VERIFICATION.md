@@ -61,3 +61,9 @@ The backend suite is neither reported passing nor reported failing. Restoring a 
 - Live database queries, production settings inspection, migrations, model calls, deploys, commits, or pushes.
 - Browser regression testing, PostgreSQL concurrency testing, security penetration testing, or runtime performance benchmarking.
 - Runtime refactoring or bug fixes. All audit recommendations remain proposed work.
+
+## Phase 0 follow-up — 2026-11-25
+
+The audit results above are historical. See [PHASE0.md](PHASE0.md) for the recovered
+source, clean test environment, passing offline/backend/browser checks, and the
+PostgreSQL/CI gates that remain open. No live service or deployment was changed.
