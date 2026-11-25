@@ -1,3 +1,4 @@
+
 .reveal {
   animation: rise 500ms ease-out;
 }
@@ -255,4 +256,3 @@
     grid-template-columns: 1fr 1fr;
   }
 }
-
