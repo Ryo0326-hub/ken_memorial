@@ -207,3 +207,5 @@ backend, frontend and disposable PostgreSQL commands, CI gates, screenshots
 and the compatibility decision.
 
 See [Phase 1 transport and wire contracts](docs/refactoring/PHASE1.md) for the implemented frontend module boundaries and verification results.
+
+See [Phase 2 frontend module boundaries](docs/refactoring/PHASE2.md) for the page/hook split, chat lifecycle, CSS and verification.

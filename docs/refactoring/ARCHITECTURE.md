@@ -142,3 +142,12 @@ The frontend HTTP boundary and feature API contracts are now implemented. See
 [Phase 1 implementation](PHASE1.md) and [PlantUML source](diagrams/phase1-transport.puml).
 App still owns the wall, submission, admin and navigation state; the remaining
 proposed page/hook/component extraction is Phase 2. Backend layers are unchanged.
+
+## Implemented milestone: Phase 2 (2026-11-25)
+
+The shell now composes small pages and the feature-specific UI/state modules.
+The chat decoder independently validates stream records and only an active
+request can promote a pending answer. The ordered CSS entry preserves the exact
+compiled stylesheet. See [Phase 2](PHASE2.md), [frontend boundaries](diagrams/phase2-frontend.puml)
+and [chat lifecycle](diagrams/phase2-chat-lifecycle.puml). Backend boundaries remain
+the proposed next phase; browser/real DB verification limitations are recorded.

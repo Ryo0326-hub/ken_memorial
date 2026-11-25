@@ -1,0 +1,32 @@
+@startuml
+skinparam componentStyle rectangle
+skinparam shadowing false
+top to bottom direction
+component "App\nroute composition" as App
+component "Navigation / SiteLayout\nadmin session" as Shell
+package "Pages and feature UI" {
+  component "Home / Submit\nwall, cards, dialog, photo" as Tributes
+  component "Admin dashboard\nqueue, editor, governance" as Admin
+  component "KenChatPage\nnotice, transcript, composer, report" as Chat
+}
+package "Feature state" {
+  component "useTributes / useSubmission\nstyle preferences" as TributeState
+  component "useModeration / useAdminGovernance\nmoderation form mapping" as AdminState
+  component "useKenChat\nvalidated stream / session history" as ChatState
+}
+component "Typed feature API modules" as APIs
+component "lib/http.ts" as Http
+component "Existing FastAPI routes" as Backend
+App --> Shell
+App --> Tributes
+App --> Admin
+App --> Chat
+Tributes --> TributeState
+Admin --> AdminState
+Chat --> ChatState
+TributeState --> APIs
+AdminState --> APIs
+ChatState --> APIs
+APIs --> Http
+Http --> Backend
+@enduml
