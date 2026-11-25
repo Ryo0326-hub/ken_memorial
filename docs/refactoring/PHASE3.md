@@ -48,16 +48,16 @@ Route modules decreased from 564 to 264 lines. Routes use an injected session ha
 
 | Check | Result |
 | --- | --- |
-| Offline backend tests | 113 passed, 2 PostgreSQL tests deselected |
-| Architecture guard | All four checks pass after failing on the previous structure |
+| Offline backend tests | 121 passed, 2 PostgreSQL tests deselected |
+| Architecture guard | Four layer checks and three guard regression cases pass |
 | OpenAPI before/after | Exact equality (canonical sorted JSON SHA256: 33603e1c1d7948affb6a762bf6e850059fd921d010c74c4de7ecf1a21ffc9052) |
-| Frontend suite/build | Final run pending |
+| Frontend suite/build | 83 passed; TypeScript, production and baseline builds, browser-config type-check passed |
 | PostgreSQL integration / browser / hosted CI | Existing environment gates open; no live-service execution |
 
-The eight initial characterization cases passed on Phase 2 before extraction. They cover both prefixes, profile lifecycle, memory indexing, checked chat and NDJSON/feedback plus safe stream failure and rate admission. Further tests cover safe JSON failure, missing-record/patch conflicts, stream session closure, repository rollback and profile import reuse. The baseline test fixtures prohibit network sockets and live-provider construction.
+The eight initial characterization cases passed on Phase 2 before extraction. They cover both prefixes, profile lifecycle, memory indexing, checked chat and NDJSON/feedback plus safe stream failure and rate admission. Further tests cover safe JSON failure, missing-record/patch conflicts, stream session closure, repository rollback and profile import reuse. The independent review found a broad conflict-error translation and gaps in nested/typed boundary detection; these were reproduced by failing tests and corrected. All four expected patch-rule messages remain 409, while unexpected persistence failure returns a generic 500. The baseline test fixtures prohibit network sockets and live-provider construction.
 
 ## Handoff
 
 The original checkout is cloud-evicted. Phase 3 uses recovered history based on fb08d7b and will be saved as .worktrees/phase3. The incremental phase3.patch is relative to Phase 2; phase0-phase3.patch combines the implementation phases relative to recovered baseline af2eeda. Both must be reconciled against restored original source before adoption. Previous phase snapshots are retained.
 
-Next: Phase 4 — transaction integrity, governance and provider composition. No production database, profile, migration, deployment, or paid provider call was touched.
+Next: Phase 4 — transaction integrity, governance and provider composition. Real PostgreSQL concurrency evidence requires a permitted disposable database runtime. The local Docker and browser gates remain blocked by the current execution environment; the [Phase 0 runbook](PHASE0.md) documents the dedicated test stack and browser commands. Restoring the original cloud-only project files and enabling these local capabilities (or executing those gates in the user's normal terminal) will allow full verification. No production credentials are necessary. No production database, profile, migration, deployment, or paid provider call was touched.

@@ -20,7 +20,7 @@ from app.schemas.tribute import (
     AIUseStatus,
     PaperTheme,
 )
-from app.services.errors import BadRequestError
+from app.services.errors import BadRequestError, ConflictError
 
 
 def create_submission(db: Session, payload: SubmissionCreate) -> TributeModel:
@@ -145,13 +145,13 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
         else tribute.decorations
     )
     if tribute.type == TributeType.message and len(candidate_content) > 1500:
-        raise ValueError("messages must be 1500 characters or fewer")
+        raise ConflictError("messages must be 1500 characters or fewer")
     if tribute.type == TributeType.message and (
         candidate_theme != PaperTheme.plain or candidate_decorations
     ):
-        raise ValueError("memory paper styling is only available for memory recollections")
+        raise ConflictError("memory paper styling is only available for memory recollections")
     if tribute.type == TributeType.memory_recollection and (candidate_title or "").strip():
-        raise ValueError("memory recollections do not use a separate title")
+        raise ConflictError("memory recollections do not use a separate title")
 
     if payload.title is not None:
         tribute.title = payload.title.strip() or None
@@ -195,7 +195,7 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
             tribute.ai_use_status = AIUseStatus.excluded
         else:
             if payload.ai_consent_basis is None and tribute.ai_consent_basis is None:
-                raise ValueError("An AI consent basis is required when recording consent")
+                raise ConflictError("An AI consent basis is required when recording consent")
             tribute.ai_consent_basis = payload.ai_consent_basis or tribute.ai_consent_basis
             tribute.ai_consent_policy_version = settings.ai_consent_policy_version
             tribute.ai_consent_at = tribute.ai_consent_at or datetime.now(timezone.utc)

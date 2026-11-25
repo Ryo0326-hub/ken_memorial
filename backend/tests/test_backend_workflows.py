@@ -202,3 +202,37 @@ def test_expected_missing_record_and_moderation_conflict_details(api_client, tri
     assert (invalid.status_code, invalid.json()) == (
         409, {"detail": "memory paper styling is only available for memory recollections"}
     )
+
+
+def test_unexpected_persistence_failure_is_not_a_business_conflict(api_client, tribute_factory, admin_headers, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.repositories.tributes import TributeRepository
+
+    tribute_id = tribute_factory().id
+
+    def unavailable_stage(self, tribute):
+        raise ValueError("Synthetic internal persistence detail")
+
+    monkeypatch.setattr(TributeRepository, "stage", unavailable_stage)
+    # The normal fixture raises application exceptions; observe actual HTTP behavior here.
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.patch(f"/api/admin/tributes/{tribute_id}", headers=admin_headers,
+                                json={"content": "A synthetic revised memory."})
+    assert response.status_code == 500
+    assert "Synthetic internal persistence detail" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("record", "patch", "detail"),
+    [
+        ({}, {"content": "x" * 1501}, "messages must be 1500 characters or fewer"),
+        ({}, {"paper_theme": "wildflower_corners"}, "memory paper styling is only available for memory recollections"),
+        ({"type": "memory_recollection", "title": None}, {"title": "Synthetic title"},
+         "memory recollections do not use a separate title"),
+        ({}, {"ai_consent": True}, "An AI consent basis is required when recording consent"),
+    ],
+)
+def test_expected_patch_rules_remain_business_conflicts(api_client, tribute_factory, admin_headers, record, patch, detail):
+    tribute_id = tribute_factory(**record).id
+    response = api_client.patch(f"/api/admin/tributes/{tribute_id}", headers=admin_headers, json=patch)
+    assert (response.status_code, response.json()) == (409, {"detail": detail})

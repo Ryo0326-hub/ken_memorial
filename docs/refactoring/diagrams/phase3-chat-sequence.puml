@@ -8,13 +8,14 @@ participant "Checked generation" as Generate
 database "Database" as DB
 Client -> HTTP : POST messages/stream
 HTTP -> UseCase : prepare stream
-UseCase -> Repo : active profile, rate events
-Repo -> DB : read and stage
-UseCase -> DB : commit admission
+UseCase -> Repo : active profile, count rate events
+Repo -> DB : read
 alt rejected
   UseCase --> HTTP : typed error
   HTTP --> Client : JSON status/detail
 else admitted
+  UseCase -> Repo : stage accepted rate events
+  UseCase -> DB : commit admission
   UseCase --> HTTP : immutable context, no session
   HTTP --> Client : NDJSON status
   HTTP -> UseCase : complete stream reply (session factory)
