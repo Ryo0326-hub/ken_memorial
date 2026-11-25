@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "./App";
-import { jsonResponse, mockApi, publicTribute } from "./test/api";
+import { adminTribute, jsonResponse, mockApi, publicTribute } from "./test/api";
 
 describe("existing memorial experience", () => {
   it("loads image-light public tributes and filters anonymous authors", async () => {
@@ -71,4 +71,68 @@ describe("existing memorial experience", () => {
     expect(localStorage.getItem("ken_admin_token")).toBeNull();
     expect(screen.getByRole("heading", { name: /Admin Login/i })).toBeVisible();
   });
+});
+
+
+it("saves moderation fields with explicit nulls, then performs a quick action", async () => {
+  localStorage.setItem("ken_admin_token", "synthetic-admin-token");
+  window.history.replaceState({}, "", "/admin/tributes");
+  let record = adminTribute({ type: "memory_recollection", title: null, occasion_date: "2024-01-01", paper_theme: "wildflower_corners" });
+  let patch: Record<string, unknown> | undefined;
+  let approved = false;
+  mockApi((url, init) => {
+    expect(new Headers(init.headers).get("authorization")).toBe("Bearer synthetic-admin-token");
+    if (url.pathname === "/api/admin/ai/personas" || url.pathname === "/api/admin/ai/feedback") return jsonResponse([]);
+    if (url.pathname === "/api/admin/tributes") {
+      expect(url.searchParams.get("status")).toBe("pending");
+      return jsonResponse(approved ? [] : [record]);
+    }
+    if (url.pathname === `/api/admin/tributes/${record.id}` && init.method === "PATCH") {
+      patch = JSON.parse(String(init.body));
+      record = { ...record, occasion_date: null, moderation_notes: "Synthetic review" };
+      return jsonResponse(record);
+    }
+    if (url.pathname === `/api/admin/tributes/${record.id}/approve` && init.method === "POST") {
+      expect(init.body).toBeUndefined();
+      approved = true;
+      return jsonResponse({ ...record, status: "approved" });
+    }
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  await user.clear(await screen.findByLabelText("Occasion Date"));
+  await user.type(screen.getByLabelText("Moderation Notes"), "Synthetic review");
+  await user.click(screen.getByRole("button", { name: "Save Changes" }));
+  await waitFor(() => expect(patch).toMatchObject({ occasion_date: null, moderation_notes: "Synthetic review", paper_theme: "wildflower_corners", decorations: [], ai_consent: false, ai_consent_basis: null }));
+  expect(patch).not.toHaveProperty("type");
+  expect(patch).not.toHaveProperty("sticky_note_color");
+  await screen.findByRole("button", { name: "Save Changes" });
+  await user.click(screen.getByRole("button", { name: "Approve" }));
+  expect(await screen.findByText("No tributes found for this status.")).toBeVisible();
+});
+
+it("keeps login errors local and stores a successful login token", async () => {
+  window.history.replaceState({}, "", "/admin/login");
+  let attempts = 0;
+  mockApi((url, init) => {
+    if (url.pathname === "/api/admin/login" && init.method === "POST") {
+      expect(new Headers(init.headers).has("authorization")).toBe(false);
+      expect(JSON.parse(String(init.body))).toEqual({ email: "admin@example.test", password: "synthetic-password" });
+      return ++attempts === 1 ? jsonResponse({ detail: "Invalid credentials" }, 401) : jsonResponse({ access_token: "synthetic-login-token", token_type: "bearer" });
+    }
+    if (url.pathname.startsWith("/api/admin/")) {
+      expect(new Headers(init.headers).get("authorization")).toBe("Bearer synthetic-login-token");
+      return jsonResponse([]);
+    }
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  await user.type(screen.getByLabelText("Admin Email"), "admin@example.test");
+  await user.type(screen.getByLabelText("Password"), "synthetic-password");
+  await user.click(screen.getByRole("button", { name: "Sign In" }));
+  expect(await screen.findByText("Invalid credentials")).toBeVisible();
+  expect(localStorage.getItem("ken_admin_token")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Sign In" }));
+  expect(await screen.findByRole("heading", { name: "Moderation Dashboard" })).toBeVisible();
+  expect(localStorage.getItem("ken_admin_token")).toBe("synthetic-login-token");
 });

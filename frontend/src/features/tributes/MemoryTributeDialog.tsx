@@ -2,10 +2,10 @@ import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
 import { MemoryPaper } from "./MemoryPaper";
-import { Tribute } from "./types";
+import type { PublicTributeDto } from "./types";
 
 type Props = {
-  tribute: Tribute | null;
+  tribute: PublicTributeDto | null;
   imageUrl: string | null;
   onClose: () => void;
   formatDate: (value: string) => string;

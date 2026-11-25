@@ -205,3 +205,5 @@ consented memories.
 See [Phase 0 setup and verification](docs/refactoring/PHASE0.md) for isolated
 backend, frontend and disposable PostgreSQL commands, CI gates, screenshots
 and the compatibility decision.
+
+See [Phase 1 transport and wire contracts](docs/refactoring/PHASE1.md) for the implemented frontend module boundaries and verification results.

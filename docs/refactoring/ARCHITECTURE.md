@@ -55,7 +55,7 @@ Paths below are destinations for later implementation, not files created by this
 | `frontend/src/features/admin/components/` | Moderation editor, queue, profile editor, feedback queue; relocate `AdminAiPanel` here |
 | `frontend/src/features/chat/{api.ts,types.ts,stream.ts,useKenChat.ts,history.ts}` | Chat requests, checked event types/decoder, state machine, session history |
 | `frontend/src/features/chat/components/` | Disclosure, transcript, source cards, composer, feedback/report UI |
-| `frontend/src/lib/{apiClient.ts,apiErrors.ts,browserStorage.ts}` | Shared boundary utilities with focused consumers |
+| `frontend/src/lib/http.ts` and proposed `browserStorage.ts` | Shared HTTP transport and focused browser storage utilities |
 | `frontend/src/styles/{tokens.css,base.css}` and feature `styles.css` | Global tokens/base and feature-owned styling |
 | `backend/app/api/routes/` | Existing public/admin/chat HTTP adapters |
 | `backend/app/api/dependencies.py` and `api/errors.py` | Service construction/auth dependencies and typed error-to-HTTP mapping |
@@ -135,3 +135,10 @@ Repeat for `current` and `indexing-sequence`. Pin an image version/digest when a
 Update a diagram in the same PR as a changed boundary. Keep the original MVP architecture document as historical context until the handover phase replaces its stale guidance with the implemented state.
 
 References: [Kroki usage](https://docs.kroki.io/kroki/setup/usage/), [self-hosting](https://docs.kroki.io/kroki/setup/install/), [PlantUML components](https://plantuml.com/component-diagram).
+
+## Implemented milestone: Phase 1 (2026-11-25)
+
+The frontend HTTP boundary and feature API contracts are now implemented. See
+[Phase 1 implementation](PHASE1.md) and [PlantUML source](diagrams/phase1-transport.puml).
+App still owns the wall, submission, admin and navigation state; the remaining
+proposed page/hook/component extraction is Phase 2. Backend layers are unchanged.

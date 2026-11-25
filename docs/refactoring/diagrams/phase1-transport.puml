@@ -1,0 +1,30 @@
+@startuml
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultTextAlignment center
+top to bottom direction
+package "React UI (existing screens)" {
+  component "App\nwall / submission / moderation" as UI
+  component "AdminAiPanel" as Governance
+  component "KenChatPage\nNDJSON decoder" as Chat
+}
+package "Feature contracts" {
+  component "tributes/api.ts\nPublicTributeDto / receipt" as Tributes
+  component "admin/api.ts\nAdminTributeDto / commands" as Admin
+  component "chat/api.ts\nchat DTOs / raw stream" as ChatApi
+  component "tributes/adapters.ts\nlegacy aliases / wall styles" as Adapter
+}
+component "lib/http.ts\nbase URL / headers / errors / abort" as Http
+component "Existing FastAPI routes\n/api and /api/v1" as Backend
+UI --> Tributes
+UI --> Admin
+UI --> Adapter : display projection
+Governance --> Admin
+Chat --> ChatApi
+Tributes --> Adapter : normalize ingress
+Admin --> Adapter : normalize ingress
+Tributes --> Http
+Admin --> Http
+ChatApi --> Http
+Http --> Backend : HTTP
+@enduml

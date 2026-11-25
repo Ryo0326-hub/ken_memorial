@@ -2,41 +2,12 @@ import { useEffect, useState } from "react";
 
 import { ParticleButton } from "@/components/ui/particle-button";
 
-type Persona = {
-  id: string;
-  version: number;
-  status: "draft" | "active" | "archived";
-  profile: Record<string, unknown>;
-  change_note: string;
-  created_by: string;
-  activated_at: string | null;
-};
-
-type Feedback = {
-  id: string;
-  rating: string;
-  comment: string | null;
-  source_tribute_ids: string[];
-  persona_version: number;
-  created_at: string;
-  reviewed_at: string | null;
-  resolution_notes: string | null;
-};
-
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
-
-async function errorMessage(response: Response): Promise<string> {
-  try {
-    const payload = (await response.json()) as { detail?: string };
-    return payload.detail || "Request failed";
-  } catch {
-    return "Request failed";
-  }
-}
+import { createAdminApi } from "@/features/admin/api";
+import type { PersonaProfileDto, FeedbackDto } from "@/features/admin/types";
 
 export function AdminAiPanel({ token, onUnauthorized }: { token: string; onUnauthorized: () => void }) {
-  const [personas, setPersonas] = useState<Persona[]>([]);
-  const [feedback, setFeedback] = useState<Feedback[]>([]);
+  const [personas, setPersonas] = useState<PersonaProfileDto[]>([]);
+  const [feedback, setFeedback] = useState<FeedbackDto[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [profileJson, setProfileJson] = useState("");
   const [changeNote, setChangeNote] = useState("");
@@ -56,27 +27,17 @@ export function AdminAiPanel({ token, onUnauthorized }: { token: string; onUnaut
     setChangeNote(selected.change_note);
   }, [selectedId, personas]);
 
-  async function adminFetch(path: string, init?: RequestInit): Promise<Response> {
-    const response = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) }
-    });
-    if (response.status === 401 || response.status === 403) onUnauthorized();
-    return response;
-  }
+  const adminApi = createAdminApi(token, onUnauthorized);
 
   async function loadAll(): Promise<void> {
     try {
       setError("");
-      const [personaResponse, feedbackResponse] = await Promise.all([
-        adminFetch("/api/admin/ai/personas"),
-        adminFetch("/api/admin/ai/feedback")
+      const [loadedPersonas, loadedFeedback] = await Promise.all([
+        adminApi.listPersonas(),
+        adminApi.listFeedback()
       ]);
-      if (!personaResponse.ok) throw new Error(await errorMessage(personaResponse));
-      if (!feedbackResponse.ok) throw new Error(await errorMessage(feedbackResponse));
-      const loadedPersonas = (await personaResponse.json()) as Persona[];
       setPersonas(loadedPersonas);
-      setFeedback((await feedbackResponse.json()) as Feedback[]);
+      setFeedback(loadedFeedback);
       setSelectedId((current) => current || loadedPersonas[0]?.id || "");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load AI controls");
@@ -89,11 +50,7 @@ export function AdminAiPanel({ token, onUnauthorized }: { token: string; onUnaut
       setSaving(true);
       setError("");
       const profile = JSON.parse(profileJson) as Record<string, unknown>;
-      const response = await adminFetch(`/api/admin/ai/personas/${selected.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ profile, change_note: changeNote })
-      });
-      if (!response.ok) throw new Error(await errorMessage(response));
+      await adminApi.savePersonaDraft(selected.id, { profile, change_note: changeNote });
       setStatus("Draft saved. Public guide behavior has not changed.");
       await loadAll();
     } catch (saveError) {
@@ -107,12 +64,7 @@ export function AdminAiPanel({ token, onUnauthorized }: { token: string; onUnaut
     if (!selected) return;
     try {
       setError("");
-      const response = await adminFetch("/api/admin/ai/personas", {
-        method: "POST",
-        body: JSON.stringify({ profile: selected.profile, change_note: `Draft based on version ${selected.version}` })
-      });
-      if (!response.ok) throw new Error(await errorMessage(response));
-      const created = (await response.json()) as Persona;
+      const created = await adminApi.createPersonaDraft({ profile: selected.profile, change_note: `Draft based on version ${selected.version}` });
       await loadAll();
       setSelectedId(created.id);
       setStatus(`Created draft version ${created.version}.`);
@@ -121,28 +73,25 @@ export function AdminAiPanel({ token, onUnauthorized }: { token: string; onUnaut
     }
   }
 
-  async function activate(persona: Persona): Promise<void> {
+  async function activate(persona: PersonaProfileDto): Promise<void> {
     if (!window.confirm(`Activate Ken Profile version ${persona.version}? This changes public guide behavior.`)) return;
-    const response = await adminFetch(`/api/admin/ai/personas/${persona.id}/activate`, { method: "POST" });
-    if (!response.ok) {
-      setError(await errorMessage(response));
-      return;
+    try {
+      await adminApi.activatePersona(persona.id);
+      setStatus(`Ken Profile version ${persona.version} is active.`);
+      await loadAll();
+    } catch (activateError) {
+      setError(activateError instanceof Error ? activateError.message : "Request failed");
     }
-    setStatus(`Ken Profile version ${persona.version} is active.`);
-    await loadAll();
   }
 
-  async function resolveFeedback(item: Feedback): Promise<void> {
+  async function resolveFeedback(item: FeedbackDto): Promise<void> {
     const notes = window.prompt("Resolution notes (do not paste private user data):", item.resolution_notes ?? "") ?? "";
-    const response = await adminFetch(`/api/admin/ai/feedback/${item.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ reviewed: true, resolution_notes: notes || null })
-    });
-    if (!response.ok) {
-      setError(await errorMessage(response));
-      return;
+    try {
+      await adminApi.resolveFeedback(item.id, notes || null);
+      await loadAll();
+    } catch (resolveError) {
+      setError(resolveError instanceof Error ? resolveError.message : "Request failed");
     }
-    await loadAll();
   }
 
   return (

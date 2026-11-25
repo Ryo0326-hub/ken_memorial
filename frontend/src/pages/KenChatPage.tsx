@@ -3,24 +3,8 @@ import { Flag, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { ParticleButton } from "@/components/ui/particle-button";
 
-type GroundingMode = "profile" | "memory" | "mixed" | "uncertain" | "safety";
-type FeedbackRating = "helpful" | "inaccurate" | "inappropriate" | "too_personal";
-
-type ChatConfig = {
-  enabled: boolean;
-  persona_version: number | null;
-  notice_version: string;
-  notice: string;
-  starter_prompts: string[];
-  max_message_characters: number;
-};
-
-type SourceCard = {
-  tribute_id: string;
-  title: string;
-  author_label: string;
-  snippet: string;
-};
+import { getChatConfig, streamChatMessage, submitChatFeedback } from "@/features/chat/api";
+import type { ChatConfig, ChatStreamEvent, FeedbackRating, GroundingMode, SourceCard } from "@/features/chat/types";
 
 type ChatTurn = {
   id: string;
@@ -32,18 +16,6 @@ type ChatTurn = {
   sources?: SourceCard[];
 };
 
-type ChatStreamEvent =
-  | { type: "status"; message: string }
-  | { type: "delta"; text: string }
-  | {
-      type: "final";
-      request_id: string;
-      grounding_mode: GroundingMode;
-      sources: SourceCard[];
-    }
-  | { type: "error"; message: string };
-
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 const SESSION_KEY = "ken_ask_about_chat_v2";
 const SESSION_ID_KEY = "ken_ask_about_session_id_v2";
 const NOTICE_KEY_PREFIX = "ken_ask_about_notice_";
@@ -55,10 +27,6 @@ const ANSWER_BASIS_LABELS: Record<GroundingMode, string> = {
   uncertain: "Not enough approved information",
   safety: "Safety response"
 };
-
-function apiUrl(path: string): string {
-  return `${API_BASE}${path}`;
-}
 
 function makeId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -104,15 +72,6 @@ function waitForWordReveal(signal: AbortSignal): Promise<void> {
   });
 }
 
-async function readError(response: Response, fallback: string): Promise<string> {
-  try {
-    const payload = (await response.json()) as { detail?: string };
-    return payload.detail || fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 function ChatLoadingIndicator({ label }: { label: string }) {
   return (
     <span className="chat-loading-indicator">
@@ -155,9 +114,7 @@ export function KenChatPage({ onNavigate }: { onNavigate: (path: string) => void
   async function loadConfig(): Promise<void> {
     try {
       setLoading(true);
-      const response = await fetch(apiUrl("/api/ai-chat/config"));
-      if (!response.ok) throw new Error(await readError(response, "Unable to load the memory guide."));
-      const loaded = (await response.json()) as ChatConfig;
+      const loaded = await getChatConfig();
       setConfig(loaded);
       setAcknowledged(localStorage.getItem(`${NOTICE_KEY_PREFIX}${loaded.notice_version}`) === "accepted");
     } catch (loadError) {
@@ -210,20 +167,7 @@ export function KenChatPage({ onNavigate }: { onNavigate: (path: string) => void
     abortRef.current = controller;
 
     try {
-      const response = await fetch(apiUrl("/api/ai-chat/messages/stream"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/x-ndjson"
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          session_id: getSessionId(),
-          message,
-          history
-        })
-      });
-      if (!response.ok) throw new Error(await readError(response, "The memory guide could not answer."));
+      const response = await streamChatMessage({ session_id: getSessionId(), message, history }, controller.signal);
       if (!response.body) throw new Error("The browser could not open the response stream.");
 
       const reader = response.body.getReader();
@@ -317,21 +261,16 @@ export function KenChatPage({ onNavigate }: { onNavigate: (path: string) => void
     const turnIndex = turns.findIndex((item) => item.id === turn.id);
     const precedingUser = [...turns.slice(0, turnIndex)].reverse().find((item) => item.role === "user");
     try {
-      const response = await fetch(apiUrl("/api/ai-chat/feedback"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          request_id: turn.request_id,
-          rating,
-          comment: reportComment.trim() || null,
-          attach_exchange: includeExchange,
-          reported_exchange:
-            includeExchange && precedingUser
-              ? { user_message: precedingUser.content, assistant_message: turn.content }
-              : null
-        })
+      await submitChatFeedback({
+        request_id: turn.request_id,
+        rating,
+        comment: reportComment.trim() || null,
+        attach_exchange: includeExchange,
+        reported_exchange:
+          includeExchange && precedingUser
+            ? { user_message: precedingUser.content, assistant_message: turn.content }
+            : null
       });
-      if (!response.ok) throw new Error(await readError(response, "Feedback could not be sent."));
       setFeedbackSent((current) => ({ ...current, [turn.request_id as string]: rating }));
       setReportRequestId(null);
       setReportComment("");

@@ -4,18 +4,24 @@ import { Ban, Check, EyeOff, House, LogOut, Send, X } from "lucide-react";
 import { ParticleButton } from "@/components/ui/particle-button";
 import { AdminAiPanel } from "@/components/AdminAiPanel";
 import { KenChatPage } from "@/pages/KenChatPage";
-import {
+import type {
   AIConsentBasis,
   AIUseStatus,
   DisplayMode,
   MemoryDecoration,
   PaperTheme,
-  PenStyle,
-  StickyNoteColor,
-  Tribute,
+  WallPenStyle,
+  WallNoteColor,
+  WallStyle,
+  WallTribute,
+  AdminTributeDto,
   TributeStatus,
   Visibility
 } from "@/features/tributes/types";
+import { normalizeStickyNoteColor, normalizePenStyle, toWallTribute } from "@/features/tributes/adapters";
+import { listPublicTributes, submitTribute, getTributeImageUrl, type AuthorFilter } from "@/features/tributes/api";
+import { createAdminApi, loginAdmin } from "@/features/admin/api";
+import type { ModerationAction, ModerationFilter, MemoryAction } from "@/features/admin/types";
 import uploadIconSrc from "@/assets/upload-icon.png";
 type SubmissionFormState = {
   title: string;
@@ -24,13 +30,13 @@ type SubmissionFormState = {
   submitted_name: string;
   image_data_url: string | null;
   image_name: string;
-  sticky_note_color: StickyNoteColor;
-  pen_style: PenStyle;
+  sticky_note_color: WallNoteColor;
+  pen_style: WallPenStyle;
   ai_consent: boolean;
 };
 
 type TributeFilters = {
-  anonymous: "all" | "true" | "false";
+  anonymous: AuthorFilter;
 };
 
 type AdminPatchForm = {
@@ -71,52 +77,18 @@ const INITIAL_FILTERS: TributeFilters = {
 const ADMIN_TOKEN_KEY = "ken_admin_token";
 const TRIBUTE_STYLE_OVERRIDES_KEY = "ken_tribute_style_overrides";
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
-const NOTE_COLORS: Array<{ value: StickyNoteColor; label: string; className: string }> = [
+const NOTE_COLORS: Array<{ value: WallNoteColor; label: string; className: string }> = [
   { value: "sky", label: "Sky", className: "note-sky" },
   { value: "mint", label: "Mint", className: "note-mint" },
   { value: "lavender", label: "Lavender", className: "note-lavender" }
 ];
-const LOADING_TRIBUTE_PLACEHOLDERS: StickyNoteColor[] = ["mint", "sky", "lavender", "mint", "sky", "lavender"];
-const PEN_STYLES: Array<{ value: PenStyle; label: string; className: string; preview: string }> = [
+const LOADING_TRIBUTE_PLACEHOLDERS: WallNoteColor[] = ["mint", "sky", "lavender", "mint", "sky", "lavender"];
+const PEN_STYLES: Array<{ value: WallPenStyle; label: string; className: string; preview: string }> = [
   { value: "classic", label: "Classic Pen", className: "pen-classic", preview: "Steady handwriting" },
   { value: "marker", label: "Marker", className: "pen-marker", preview: "Bold strokes" },
   { value: "fountain", label: "Fountain Pen", className: "pen-fountain", preview: "Elegant flow" }
 ];
-type TributeStyleOverrides = Record<string, { sticky_note_color: StickyNoteColor; pen_style: PenStyle }>;
-
-function normalizeTribute(tribute: Tribute): Tribute {
-  const rawType = tribute.type as string;
-  return {
-    ...tribute,
-    type:
-      rawType === "birthday" || rawType === "yearly_letter" || rawType === "memory_recollection"
-        ? "message"
-        : tribute.type,
-    paper_theme: tribute.paper_theme ?? "plain",
-    decorations: Array.isArray(tribute.decorations) ? tribute.decorations : []
-  };
-}
-
-function normalizeStickyNoteColor(value: string | null | undefined): StickyNoteColor {
-  const raw = String(value ?? "").trim().toLowerCase();
-  if (raw.includes("lavender") || raw.includes("lavendar")) {
-    return "lavender";
-  }
-  if (raw.includes("sky")) {
-    return "sky";
-  }
-  if (raw.includes("mint")) {
-    return "mint";
-  }
-  if (raw.includes("sunshine")) {
-    return "mint";
-  }
-  if (raw.includes("blossom")) {
-    return "lavender";
-  }
-  return "mint";
-}
+type TributeStyleOverrides = Record<string, WallStyle>;
 
 function toStickyNoteStyle(value: string | null | undefined): CSSProperties {
   const normalized = normalizeStickyNoteColor(value);
@@ -136,17 +108,6 @@ function toStickyNoteStyle(value: string | null | undefined): CSSProperties {
     "--note-top": "#dff1d4",
     "--note-bottom": "#c7e2b5"
   } as CSSProperties;
-}
-
-function normalizePenStyle(value: string | null | undefined): PenStyle {
-  const raw = String(value ?? "").trim().toLowerCase();
-  if (raw.includes("marker")) {
-    return "marker";
-  }
-  if (raw.includes("fountain")) {
-    return "fountain";
-  }
-  return "classic";
 }
 
 function readTributeStyleOverrides(): TributeStyleOverrides {
@@ -172,7 +133,7 @@ function readTributeStyleOverrides(): TributeStyleOverrides {
   }
 }
 
-function writeTributeStyleOverride(tributeId: string, stickyColor: StickyNoteColor, penStyle: PenStyle): void {
+function writeTributeStyleOverride(tributeId: string, stickyColor: WallNoteColor, penStyle: WallPenStyle): void {
   if (!tributeId || typeof window === "undefined") {
     return;
   }
@@ -184,36 +145,11 @@ function writeTributeStyleOverride(tributeId: string, stickyColor: StickyNoteCol
   window.localStorage.setItem(TRIBUTE_STYLE_OVERRIDES_KEY, JSON.stringify(current));
 }
 
-function withStyleOverrides(
-  tribute: Tribute,
-  overrides: TributeStyleOverrides = readTributeStyleOverrides()
-): Tribute {
-  const normalizedColor = normalizeStickyNoteColor(tribute.sticky_note_color);
-  const normalizedPen = normalizePenStyle(tribute.pen_style);
-  const tributeOverrides = overrides[tribute.id];
-  return {
-    ...tribute,
-    sticky_note_color: tributeOverrides?.sticky_note_color ?? normalizedColor,
-    pen_style: tributeOverrides?.pen_style ?? normalizedPen
-  };
-}
-
 function normalizePath(pathname: string): string {
   if (!pathname) {
     return "/";
   }
   return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-}
-
-function apiUrl(path: string): string {
-  return `${API_BASE}${path}`;
-}
-
-function getTributeImageUrl(tribute: Tribute): string | null {
-  if (tribute.image_data_url) {
-    return tribute.image_data_url;
-  }
-  return tribute.has_image ? apiUrl(`/api/tributes/${tribute.id}/image`) : null;
 }
 
 function toExcerpt(content: string, max = 180): string {
@@ -246,45 +182,6 @@ async function fileToDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error("Unable to read image file"));
     reader.readAsDataURL(file);
   });
-}
-
-async function readErrorMessage(response: Response, fallback: string): Promise<string> {
-  const contentType = response.headers.get("content-type") ?? "";
-  if (contentType.includes("application/json")) {
-    try {
-      const payload = (await response.json()) as {
-        detail?: string | Array<{ msg?: string }> | { msg?: string };
-        message?: string;
-      };
-      const detail = payload.detail;
-      if (typeof detail === "string" && detail.trim()) {
-        return detail;
-      }
-      if (Array.isArray(detail)) {
-        const messages = detail
-          .map((entry) => (typeof entry?.msg === "string" ? entry.msg.trim() : ""))
-          .filter(Boolean);
-        if (messages.length > 0) {
-          return messages.join(", ");
-        }
-      }
-      if (detail && typeof detail === "object" && !Array.isArray(detail)) {
-        const detailObj = detail as { msg?: string };
-        if (typeof detailObj.msg === "string" && detailObj.msg.trim()) {
-          return detailObj.msg;
-        }
-      }
-      if (typeof payload.message === "string" && payload.message.trim()) {
-        return payload.message;
-      }
-    } catch {
-      return fallback;
-    }
-    return fallback;
-  }
-
-  const text = await response.text();
-  return text.trim() || fallback;
 }
 
 function getStoredAdminToken(): string {
@@ -500,11 +397,11 @@ function GuidelinesPage() {
 
 function TributesPage() {
   const [filters, setFilters] = useState<TributeFilters>(INITIAL_FILTERS);
-  const [tributes, setTributes] = useState<Tribute[]>([]);
+  const [tributes, setTributes] = useState<WallTribute[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
-  const [expandedTribute, setExpandedTribute] = useState<Tribute | null>(null);
+  const [expandedTribute, setExpandedTribute] = useState<WallTribute | null>(null);
   const tributeDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -524,22 +421,9 @@ function TributesPage() {
     try {
       setLoading(true);
       setError("");
-      const params = new URLSearchParams();
-      if (filters.anonymous !== "all") {
-        params.set("anonymous", filters.anonymous);
-      }
-      params.set("include_images", "false");
-
-      const query = params.toString();
-      const path = query ? `/api/tributes?${query}` : "/api/tributes";
-      const response = await fetch(apiUrl(path));
-      if (!response.ok) {
-        throw new Error(await readErrorMessage(response, "Failed to load tribute wall"));
-      }
-
-      const loaded = (await response.json()) as Tribute[];
+      const loaded = await listPublicTributes(filters.anonymous);
       const styleOverrides = readTributeStyleOverrides();
-      setTributes(loaded.map((tribute) => withStyleOverrides(normalizeTribute(tribute), styleOverrides)));
+      setTributes(loaded.map(tribute => toWallTribute(tribute, styleOverrides[tribute.id])));
     } catch (fetchError) {
       setError(fetchError instanceof Error ? fetchError.message : "Unexpected error");
     } finally {
@@ -831,29 +715,19 @@ function SubmitPage() {
 
     setSubmitting(true);
     try {
-      const response = await fetch(apiUrl("/api/tributes"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "message",
-          title: form.title.trim() || null,
-          content: form.content,
-          display_mode: form.display_mode,
-          submitted_name: form.display_mode === "anonymous" ? null : form.submitted_name.trim(),
-          image_data_url: form.image_data_url,
-          sticky_note_color: form.sticky_note_color,
-          pen_style: form.pen_style,
-          paper_theme: "plain",
-          decorations: [],
-          ai_consent: form.ai_consent
-        })
+      const created = await submitTribute({
+        type: "message",
+        title: form.title.trim() || null,
+        content: form.content,
+        display_mode: form.display_mode,
+        submitted_name: form.display_mode === "anonymous" ? null : form.submitted_name.trim(),
+        image_data_url: form.image_data_url,
+        sticky_note_color: form.sticky_note_color,
+        pen_style: form.pen_style,
+        paper_theme: "plain",
+        decorations: [],
+        ai_consent: form.ai_consent
       });
-
-      if (!response.ok) {
-        throw new Error(await readErrorMessage(response, "Submission failed"));
-      }
-
-      const created = (await response.json()) as Tribute;
       if (created.id) {
         writeTributeStyleOverride(created.id, form.sticky_note_color, form.pen_style);
       }
@@ -1109,17 +983,7 @@ function AdminLoginPage({
     setSubmitting(true);
 
     try {
-      const response = await fetch(apiUrl("/api/admin/login"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password })
-      });
-
-      if (!response.ok) {
-        throw new Error(await readErrorMessage(response, "Login failed"));
-      }
-
-      const payload = (await response.json()) as { access_token: string };
+      const payload = await loginAdmin({ email, password });
       onLogin(payload.access_token);
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : "Unexpected error");
@@ -1192,9 +1056,9 @@ function AdminDashboardPage({
   onNavigate: (path: string) => void;
   onLogout: () => void;
 }) {
-  const [statusFilter, setStatusFilter] = useState<string>("pending");
-  const [tributes, setTributes] = useState<Tribute[]>([]);
-  const [selectedTribute, setSelectedTribute] = useState<Tribute | null>(null);
+  const [statusFilter, setStatusFilter] = useState<ModerationFilter>("pending");
+  const [tributes, setTributes] = useState<AdminTributeDto[]>([]);
+  const [selectedTribute, setSelectedTribute] = useState<AdminTributeDto | null>(null);
   const [patchForm, setPatchForm] = useState<AdminPatchForm | null>(null);
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
@@ -1208,36 +1072,14 @@ function AdminDashboardPage({
     void loadAdminTributes();
   }, [token, statusFilter]);
 
-  async function adminFetch(path: string, init?: RequestInit): Promise<Response> {
-    const response = await fetch(apiUrl(path), {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        ...(init?.headers ?? {})
-      }
-    });
-
-    if (response.status === 401 || response.status === 403) {
-      onLogout();
-      throw new Error("Session expired. Please sign in again.");
-    }
-
-    return response;
-  }
+  const adminApi = createAdminApi(token, onLogout);
 
   async function loadAdminTributes(): Promise<void> {
     try {
       setLoading(true);
       setError("");
 
-      const query = statusFilter === "all" ? "" : `?status=${statusFilter}`;
-      const response = await adminFetch(`/api/admin/tributes${query}`);
-      if (!response.ok) {
-        throw new Error(await readErrorMessage(response, "Failed to load admin tributes"));
-      }
-
-      const data = ((await response.json()) as Tribute[]).map(normalizeTribute);
+      const data = await adminApi.listTributes(statusFilter);
       setTributes(data);
       if (data.length > 0) {
         setSelectedTribute(data[0]);
@@ -1253,15 +1095,10 @@ function AdminDashboardPage({
     }
   }
 
-  async function runQuickAction(tributeId: string, action: string): Promise<void> {
+  async function runQuickAction(tributeId: string, action: ModerationAction): Promise<void> {
     try {
       setError("");
-      const response = await adminFetch(`/api/admin/tributes/${tributeId}/${action}`, {
-        method: "POST"
-      });
-      if (!response.ok) {
-        throw new Error(await readErrorMessage(response, `Failed to ${action} tribute`));
-      }
+      await adminApi.moderateTribute(tributeId, action);
       await loadAdminTributes();
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Unexpected error");
@@ -1276,33 +1113,24 @@ function AdminDashboardPage({
     try {
       setSaving(true);
       setError("");
-      const response = await adminFetch(`/api/admin/tributes/${selectedTribute.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          title: patchForm.title || null,
-          content: patchForm.content || null,
-          relationship_to_ken: patchForm.relationship_to_ken || null,
-          year_tag: patchForm.year_tag ? Number(patchForm.year_tag) : null,
-          occasion_date: patchForm.occasion_date || null,
-          moderation_notes: patchForm.moderation_notes || null,
-          visibility: patchForm.visibility,
-          moderation_status: patchForm.moderation_status,
-          featured: patchForm.featured,
-          image_data_url: patchForm.image_data_url,
-          paper_theme: patchForm.paper_theme,
-          decorations: patchForm.decorations,
-          ai_consent: patchForm.ai_consent,
-          ai_consent_basis: patchForm.ai_consent ? patchForm.ai_consent_basis || null : null,
-          ai_redacted_content: patchForm.ai_redacted_content || null,
-          ai_use_status: patchForm.ai_use_status
-        })
+      const updated = await adminApi.patchTribute(selectedTribute.id, {
+        title: patchForm.title || null,
+        content: patchForm.content || null,
+        relationship_to_ken: patchForm.relationship_to_ken || null,
+        year_tag: patchForm.year_tag ? Number(patchForm.year_tag) : null,
+        occasion_date: patchForm.occasion_date || null,
+        moderation_notes: patchForm.moderation_notes || null,
+        visibility: patchForm.visibility,
+        moderation_status: patchForm.moderation_status,
+        featured: patchForm.featured,
+        image_data_url: patchForm.image_data_url,
+        paper_theme: patchForm.paper_theme,
+        decorations: patchForm.decorations,
+        ai_consent: patchForm.ai_consent,
+        ai_consent_basis: patchForm.ai_consent ? patchForm.ai_consent_basis || null : null,
+        ai_redacted_content: patchForm.ai_redacted_content || null,
+        ai_use_status: patchForm.ai_use_status
       });
-
-      if (!response.ok) {
-        throw new Error(await readErrorMessage(response, "Failed to save moderation changes"));
-      }
-
-      const updated = normalizeTribute((await response.json()) as Tribute);
       setSelectedTribute(updated);
       setPatchForm(makePatchForm(updated));
       await loadAdminTributes();
@@ -1313,16 +1141,12 @@ function AdminDashboardPage({
     }
   }
 
-  async function runAiAction(action: "ai-include" | "ai-exclude" | "ai-reindex"): Promise<void> {
+  async function runAiAction(action: MemoryAction): Promise<void> {
     if (!selectedTribute || !patchForm) return;
     try {
       setSaving(true);
       setError("");
-      const response = await adminFetch(`/api/admin/tributes/${selectedTribute.id}/${action}`, {
-        method: "POST",
-        body: action === "ai-include" ? JSON.stringify({ ai_redacted_content: patchForm.ai_redacted_content }) : undefined
-      });
-      if (!response.ok) throw new Error(await readErrorMessage(response, `Failed to ${action.replace("ai-", "")} AI memory`));
+      await adminApi.updateMemory(selectedTribute.id, action, patchForm.ai_redacted_content);
       await loadAdminTributes();
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Unexpected error");
@@ -1355,7 +1179,7 @@ function AdminDashboardPage({
       <div className="filters">
         <label>
           Status
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as ModerationFilter)}>
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
@@ -1651,7 +1475,7 @@ function AdminDashboardPage({
   );
 }
 
-function makePatchForm(tribute: Tribute): AdminPatchForm {
+function makePatchForm(tribute: AdminTributeDto): AdminPatchForm {
   return {
     title: tribute.title ?? "",
     content: tribute.content,
