@@ -37,11 +37,11 @@ PlantUML sources: [frontend boundaries](diagrams/phase2-frontend.puml) and [chat
 
 ## Lifecycle rules and deliberate corrections
 
-- Wall and moderation list requests have abort controllers; late results cannot overwrite the newer filter or clear loading state. A moderation write refreshes the current filter. In-flight commands prevent duplicate overlapping moderation or governance writes. Existing queue reload selection behavior is preserved.
+- Wall and moderation list requests have abort controllers; late results cannot overwrite the newer filter or clear loading state. A moderation write refreshes the current filter. In-flight commands prevent duplicate overlapping moderation or governance writes. Existing queue reload selection behavior is preserved. A failed parallel governance load aborts the other request before releasing its controller.
 - Login is abandoned when leaving its page. Logout/authorization callbacks are bound to the session that created them, so a late 401 from a retired request cannot invalidate a new login. The original session storage strategy and all protected endpoint contracts remain.
 - Only the latest selected file may update the submission photo. Clearing or successfully submitting a form invalidates pending reads. Optional style preference storage failure no longer disguises a successful server submission as failure.
 - One active chat request owns a controller and pending assistant ID. Cancel, reset and unmount retire that identity before aborting; stale completion, errors and `finally` blocks cannot alter the new conversation. The decoder validates UTF-8, JSON record shapes, grounding mode, source fields and the unique terminal final. Blank lines, CRLF, grouped records and a final line without newline are accepted. The reader is released on all paths. Checked server deltas retain progressive reveal; the assistant turn becomes completed only on a valid final followed by EOF. Failed or cancelled pending text is removed and not saved as an answer.
-- Retain existing session-only history length (24 turns), request context length (8 turns), disclosure/version keys, retry, source cards, and reduced-motion handling. Reset clears session identity/history/report state and retires old feedback completions. Reopened reports require fresh attachment consent; ordinary ratings do not send unsent report drafts or conversation text. No new server retention or provider data is introduced.
+- Retain existing session-only history length (24 turns), request context length (8 turns), disclosure/version keys, retry, source cards, and reduced-motion handling. Reset clears session identity/history/report state and retires old feedback completions. Reopened reports require fresh attachment consent; ordinary ratings do not send unsent report drafts or conversation text. Distinct rating/report operations can complete independently, pending controls are disabled, and re-clicking an open report does not erase its draft. No new server retention or provider data is introduced.
 
 These are request correctness and privacy fixes alongside extraction, not a layout redesign or backend service change. Inactive memory-paper components are retained (ADR 0001).
 
@@ -51,18 +51,18 @@ The original 3,376-line stylesheet was split into 12 contiguous rule groups. Its
 
 ## Verification
 
-Five UI regression tests failed before implementation (late wall/admin results, old chat request after reset, malformed final, reused report consent) and pass after it. The new stream suite separately checks invalid events, terminal order, UTF-8 boundaries and reader cancellation. Navigation/modal/photo/consent, old admin session, login abandonment, feedback, reduced-motion and pending-read tests extend the earlier baseline.
+Five UI regression tests failed before implementation (late wall/admin results, old chat request after reset, malformed final, reused report consent) and pass after it. The new stream suite separately checks invalid events, terminal order, UTF-8 boundaries and reader cancellation. Navigation/modal/photo/consent, old admin session, login abandonment, feedback, reduced-motion and pending-read tests extend the earlier baseline. A fresh review identified two important issues (overlapping rating/report requests and an unretired companion governance load) and one minor report-draft reset. All three were reproduced by failing tests and corrected. History tests verify completed-turn limits and corrupted-record handling.
 
 | Check | Result |
 | --- | --- |
-| Frontend tests | 78 passed across 9 files (Phase 1: 47) |
-| TypeScript and production build | Passed |
+| Frontend tests | 83 passed across 10 files (Phase 1: 47) |
+| TypeScript, production and baseline builds, browser config type-check | Passed |
 | CSS reconstruction / compiled bytes | Exact match |
-| Backend offline tests | Pending final run |
-| Browser desktop/mobile | Pending final attempt; prior session blocked localhost/Mach-port access |
+| Backend offline tests | 95 passed; 2 PostgreSQL tests deselected |
+| Browser desktop/mobile | Build succeeded; preview server blocked by `listen EPERM` on 127.0.0.1:4173; no Phase 2 browser cases ran |
 | PostgreSQL and hosted CI | Still unverified from Phase 0; no backend changes |
 
-JS: 213.67 kB (67.44 kB gzip), versus Phase 1 205.51 kB (64.97 kB gzip). CSS unchanged at 50.14 kB (12.34 kB gzip). No runtime performance claim. Existing future native-loader warning remains.
+JS: 214.17 kB (67.61 kB gzip), versus Phase 1 205.51 kB (64.97 kB gzip). CSS unchanged at 50.14 kB (12.34 kB gzip). No runtime performance claim. Existing future native-loader warning remains.
 
 ## Handoff
 

@@ -8,7 +8,7 @@ import { useKenChat } from "@/features/chat/useKenChat";
 
 export function KenChatPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { config, turns, draft, setDraft, acknowledged, loading, sending, streamStatus, error, retryMessage,
-    feedbackSent, reportRequestId, reportComment, setReportComment, attachExchange, setAttachExchange, lastAssistant,
+    feedbackSent, isRatingPending, isReportPending, reportRequestId, reportComment, setReportComment, attachExchange, setAttachExchange, lastAssistant,
     acceptNotice, startOver, cancel, sendMessage, sendFeedback, openReport, closeReport } = useKenChat();
 
   return (
@@ -37,7 +37,7 @@ export function KenChatPage({ onNavigate }: { onNavigate: (path: string) => void
       ) : null}
 
       {turns.length > 0 ? (
-        <ChatTranscript turns={turns} streamStatus={streamStatus} feedbackSent={feedbackSent} sendFeedback={sendFeedback} />
+        <ChatTranscript turns={turns} streamStatus={streamStatus} feedbackSent={feedbackSent} isRatingPending={isRatingPending} sendFeedback={sendFeedback} />
       ) : null}
 
       {error ? <p className="status error">{error}</p> : null}
@@ -77,7 +77,7 @@ export function KenChatPage({ onNavigate }: { onNavigate: (path: string) => void
                 sending={sending} sendMessage={sendMessage} cancel={cancel} />
 
               {lastAssistant?.request_id ? (
-                <ChatReport open={reportRequestId === lastAssistant.request_id} reportComment={reportComment} setReportComment={setReportComment}
+                <ChatReport open={reportRequestId === lastAssistant.request_id} sending={isReportPending(lastAssistant.request_id)} reportComment={reportComment} setReportComment={setReportComment}
                   attachExchange={attachExchange} setAttachExchange={setAttachExchange}
                   onOpen={() => openReport(lastAssistant.request_id!)} onSend={() => void sendFeedback(lastAssistant, "inappropriate", true)} onClose={closeReport} />
               ) : null}

@@ -39,6 +39,9 @@ export function useKenChat() {
   const generation = useRef(0);
   const reportRevision = useRef(0);
   const pendingFeedback = useRef(new Set<string>());
+  const [pendingFeedbackState, setPendingFeedbackState] = useState<ReadonlySet<string>>(() => new Set());
+  const isRatingPending = (id: string) => pendingFeedbackState.has(`rating:${id}`);
+  const isReportPending = (id: string) => pendingFeedbackState.has(`report:${id}`);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -80,6 +83,7 @@ export function useKenChat() {
     setAttachExchange(false);
   }
   function openReport(requestId: string) {
+    if (reportRequestId === requestId) return;
     closeReport();
     setReportRequestId(requestId);
   }
@@ -99,6 +103,7 @@ export function useKenChat() {
     generation.current++;
     cancel();
     pendingFeedback.current.clear();
+    setPendingFeedbackState(new Set());
     setFeedbackSent({});
     setTurns([]);
     setDraft("");
@@ -156,8 +161,12 @@ export function useKenChat() {
 
   async function sendFeedback(turn: ChatTurn, rating: FeedbackRating, report = false) {
     const requestId = turn.request_id;
-    if (!requestId || pendingFeedback.current.has(requestId)) return;
-    pendingFeedback.current.add(requestId);
+    if (!requestId) return;
+    // A quick rating and an explicit report are independent server submissions.
+    const key = `${report ? "report" : "rating"}:${requestId}`;
+    if (pendingFeedback.current.has(key)) return;
+    pendingFeedback.current.add(key);
+    setPendingFeedbackState(new Set(pendingFeedback.current));
     const epoch = generation.current;
     const revision = reportRevision.current;
     const includeExchange = report && attachExchange;
@@ -175,12 +184,15 @@ export function useKenChat() {
     } catch (failure) {
       if (epoch === generation.current) setError(failure instanceof Error ? failure.message : "Feedback could not be sent.");
     } finally {
-      if (epoch === generation.current) pendingFeedback.current.delete(requestId);
+      if (epoch === generation.current) {
+        pendingFeedback.current.delete(key);
+        setPendingFeedbackState(new Set(pendingFeedback.current));
+      }
     }
   }
 
   const lastAssistant = useMemo(() => [...turns].reverse().find(turn => turn.role === "assistant" && turn.request_id), [turns]);
   return { config, turns, draft, setDraft, acknowledged, loading, sending, streamStatus, error, retryMessage,
-    feedbackSent, reportRequestId, reportComment, setReportComment, attachExchange, setAttachExchange, lastAssistant,
+    feedbackSent, isRatingPending, isReportPending, reportRequestId, reportComment, setReportComment, attachExchange, setAttachExchange, lastAssistant,
     acceptNotice, startOver, cancel, sendMessage, sendFeedback, openReport, closeReport };
 }

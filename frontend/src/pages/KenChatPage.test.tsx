@@ -263,3 +263,54 @@ it.each([false, true])("preserves word reveal pacing according to reduced motion
   expect(screen.getByText("Synthetic answer")).toBeVisible();
   expect(timer.mock.calls.filter(call => call[1] === 32)).toHaveLength(reducedMotion ? 0 : 2);
 });
+
+it("allows a distinct report while a rating is pending and keeps the report draft until its own completion", async () => {
+  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
+  sessionStorage.setItem("ken_ask_about_chat_v2", JSON.stringify([
+    { id: "u", role: "user", content: "Synthetic question" },
+    { id: "a", role: "assistant", content: "Synthetic answer", request_id: "request-1", grounding_mode: "profile" },
+  ]));
+  const rating = deferred<Response>();
+  const report = deferred<Response>();
+  const payloads: Record<string, unknown>[] = [];
+  mockApi((url, init) => {
+    if (url.pathname === "/api/ai-chat/config") return jsonResponse(chatConfig);
+    if (url.pathname === "/api/ai-chat/feedback") {
+      const payload = JSON.parse(String(init.body));
+      payloads.push(payload);
+      return payload.rating === "helpful" ? rating.promise : report.promise;
+    }
+  });
+  const user = userEvent.setup();
+  render(<KenChatPage onNavigate={vi.fn()} />);
+  await user.click(await screen.findByRole("button", { name: "Helpful" }));
+  await user.click(screen.getByRole("button", { name: "Report this conversation" }));
+  await user.type(screen.getByLabelText("What felt wrong? (optional)"), "Synthetic report comment");
+  await user.click(screen.getByRole("checkbox", { name: /Attach the related message/ }));
+  await user.click(screen.getByRole("button", { name: "Send report" }));
+  expect(payloads).toHaveLength(2);
+  expect(payloads[1]).toMatchObject({ rating: "inappropriate", comment: "Synthetic report comment", attach_exchange: true });
+  expect(screen.getByRole("button", { name: "Sending report..." })).toBeDisabled();
+  await act(async () => rating.resolve(new Response(null, { status: 204 })));
+  expect(screen.getByLabelText("What felt wrong? (optional)")).toHaveValue("Synthetic report comment");
+  await act(async () => report.resolve(new Response(null, { status: 204 })));
+  expect(screen.queryByLabelText("What felt wrong? (optional)")).not.toBeInTheDocument();
+});
+
+
+it("does not reset the current report draft when its open button is clicked again", async () => {
+  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
+  sessionStorage.setItem("ken_ask_about_chat_v2", JSON.stringify([
+    { id: "u", role: "user", content: "Synthetic question" },
+    { id: "a", role: "assistant", content: "Synthetic answer", request_id: "request-1", grounding_mode: "profile" },
+  ]));
+  mockApi(url => url.pathname === "/api/ai-chat/config" ? jsonResponse(chatConfig) : undefined);
+  const user = userEvent.setup();
+  render(<KenChatPage onNavigate={vi.fn()} />);
+  await user.click(await screen.findByRole("button", { name: "Report this conversation" }));
+  await user.type(screen.getByLabelText("What felt wrong? (optional)"), "Synthetic draft");
+  await user.click(screen.getByRole("checkbox", { name: /Attach the related message/ }));
+  await user.click(screen.getByRole("button", { name: "Report this conversation" }));
+  expect(screen.getByLabelText("What felt wrong? (optional)")).toHaveValue("Synthetic draft");
+  expect(screen.getByRole("checkbox", { name: /Attach the related message/ })).toBeChecked();
+});

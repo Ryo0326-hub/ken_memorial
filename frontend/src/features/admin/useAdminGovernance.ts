@@ -33,7 +33,11 @@ export function useAdminGovernance(token: string, onUnauthorized: () => void) {
       setFeedback(queue);
       setSelectedId(current => current || profiles[0]?.id || "");
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Unable to load AI controls");
+      if (!controller.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : "Unable to load AI controls");
+        // Promise.all rejects before its sibling settles. Retire both requests now.
+        controller.abort();
+      }
     } finally {
       if (query.current === controller) query.current = null;
     }

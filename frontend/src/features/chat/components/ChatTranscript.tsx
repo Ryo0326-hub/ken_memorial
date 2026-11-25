@@ -11,8 +11,9 @@ const ANSWER_BASIS_LABELS: Record<GroundingMode, string> = {
 };
 
 /** Show provisional progress, completed answer provenance and per-answer ratings. */
-export function ChatTranscript({ turns, streamStatus, feedbackSent, sendFeedback }: {
+export function ChatTranscript({ turns, streamStatus, feedbackSent, isRatingPending, sendFeedback }: {
   turns: ChatTurn[]; streamStatus: string; feedbackSent: Record<string, FeedbackRating>;
+  isRatingPending: (requestId: string) => boolean;
   sendFeedback: (turn: ChatTurn, rating: FeedbackRating) => Promise<void>;
 }) {
   return (
@@ -56,10 +57,10 @@ export function ChatTranscript({ turns, streamStatus, feedbackSent, sendFeedback
                 <span>Thank you for the feedback.</span>
               ) : (
                 <>
-                  <button type="button" onClick={() => void sendFeedback(turn, "helpful")}><ThumbsUp size={14} /> Helpful</button>
-                  <button type="button" onClick={() => void sendFeedback(turn, "inaccurate")}><ThumbsDown size={14} /> Inaccurate</button>
-                  <button type="button" onClick={() => void sendFeedback(turn, "inappropriate")}><Flag size={14} /> Inappropriate</button>
-                  <button type="button" onClick={() => void sendFeedback(turn, "too_personal")}>Too personal</button>
+                  <button type="button" disabled={isRatingPending(turn.request_id)} onClick={() => void sendFeedback(turn, "helpful")}><ThumbsUp size={14} /> Helpful</button>
+                  <button type="button" disabled={isRatingPending(turn.request_id)} onClick={() => void sendFeedback(turn, "inaccurate")}><ThumbsDown size={14} /> Inaccurate</button>
+                  <button type="button" disabled={isRatingPending(turn.request_id)} onClick={() => void sendFeedback(turn, "inappropriate")}><Flag size={14} /> Inappropriate</button>
+                  <button type="button" disabled={isRatingPending(turn.request_id)} onClick={() => void sendFeedback(turn, "too_personal")}>Too personal</button>
                 </>
               )}
             </div>

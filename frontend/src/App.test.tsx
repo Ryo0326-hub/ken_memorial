@@ -292,3 +292,23 @@ it("does not invalidate a new admin login when an old write responds 401", async
   expect(localStorage.getItem("ken_admin_token")).toBe("new-token");
   expect(window.location.pathname).toBe("/admin/tributes");
 });
+
+it("cancels the companion governance request when the other load fails", async () => {
+  localStorage.setItem("ken_admin_token", "synthetic-admin-token");
+  window.history.replaceState({}, "", "/admin/tributes");
+  const pending = deferred<Response>();
+  let signal: AbortSignal | null | undefined;
+  mockApi((url, init) => {
+    if (url.pathname === "/api/admin/tributes") return jsonResponse([]);
+    if (url.pathname === "/api/admin/ai/personas") return jsonResponse({ detail: "Synthetic governance failure" }, 503);
+    if (url.pathname === "/api/admin/ai/feedback") { signal = init.signal; return pending.promise; }
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  expect(await screen.findByText("Synthetic governance failure")).toBeVisible();
+  await user.click(screen.getByRole("link", { name: "Guidelines" }));
+  await act(async () => pending.resolve(jsonResponse({ detail: "Expired response" }, 401)));
+  expect(screen.getByRole("heading", { name: "How Ask About Ken works" })).toBeVisible();
+  expect(localStorage.getItem("ken_admin_token")).toBe("synthetic-admin-token");
+  expect(signal?.aborted).toBe(true);
+});
