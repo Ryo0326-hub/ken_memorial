@@ -3,6 +3,12 @@
 import os
 from collections.abc import Iterator
 
+# libpq environment values can redirect an otherwise explicit localhost URL.
+# PostgreSQL tests supply their own schema options after this root setup.
+for name in tuple(os.environ):
+    if name.startswith("PG"):
+        os.environ.pop(name)
+
 # This runs before test modules import app.config and create the global engine.
 # Explicit assignment (not setdefault) prevents a developer's real .env winning.
 os.environ.update(

@@ -24,12 +24,24 @@ def postgres_engine(monkeypatch):
     """Migrate a unique schema, then remove that schema even when a test fails."""
     # Configuration mistakes fail this explicit suite rather than silently skipping it.
     url = test_database_url(os.getenv("TEST_DATABASE_URL"))
+    for name in tuple(os.environ):
+        if name.startswith("PG"):
+            monkeypatch.delenv(name)
+    # Alembic uses the application env.py; libpq receives the same explicit address.
+    hostaddr = "::1" if url.host == "::1" else "127.0.0.1"
+    monkeypatch.setenv("PGHOSTADDR", hostaddr)
     schema = "phase0_" + uuid.uuid4().hex
-    admin = create_engine(url, connect_args={"connect_timeout": 5})
+    admin = create_engine(url, connect_args={"connect_timeout": 5, "hostaddr": hostaddr})
     engine = None
     created = False
     try:
         with admin.begin() as conn:
+            public_relations = conn.execute(text(
+                "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')"
+            )).scalars().all()
+            if public_relations:
+                raise ValueError("Refusing populated public schema; use a fresh disposable test database")
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public"))
             conn.execute(text(f'CREATE SCHEMA "{schema}"'))
         created = True
@@ -41,7 +53,15 @@ def postgres_engine(monkeypatch):
         config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
         config.set_main_option("script_location", str(Path(__file__).resolve().parents[2] / "alembic"))
         command.upgrade(config, "head")
-        engine = create_engine(url, connect_args={"options": options})
+        engine = create_engine(url, connect_args={"options": options, "hostaddr": hostaddr, "connect_timeout": 5})
+        with engine.connect() as conn:
+            # Prevent search_path fallback from silently exercising public tables.
+            for table in ("alembic_version", "tributes", "persona_profiles", "memory_chunks"):
+                owner = conn.scalar(text(
+                    "SELECT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE c.oid = to_regclass(:table)"
+                ), {"table": table})
+                assert owner == schema, f"{table} resolved outside the isolated schema"
         yield engine
     finally:
         if engine is not None:
@@ -90,6 +110,9 @@ def test_postgres_vector_ranking_and_consent_withdrawal(postgres_engine):
         db.commit()
         query = [1.0] + [0.0] * 1535
         assert [item.tribute.id for item in retrieve_memories(db, query)] == ids
+        # Reverse the nearest neighbor on the same rows: insertion order cannot pass both.
+        reverse_query = [0.6, 0.8] + [0.0] * 1534
+        assert [item.tribute.id for item in retrieve_memories(db, reverse_query)] == ids[::-1]
         first = db.get(TributeModel, ids[0])
         first.ai_consent = False
         db.commit()

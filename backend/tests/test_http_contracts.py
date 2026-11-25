@@ -133,3 +133,20 @@ def test_disabled_chat_and_invalid_input_do_not_call_provider(api_client, prefix
         url = f"{prefix}/ai-chat/{suffix}"
         assert api_client.post(url, json={"session_id": "test-session-123456", "message": "What did Ken enjoy?"}).status_code == 503
         assert api_client.post(url, json={"session_id": "test-session-123456", "message": "   "}).status_code == 422
+
+
+@pytest.mark.parametrize("prefix", PREFIXES)
+@pytest.mark.parametrize("endpoint", ("submissions", "tributes"))
+def test_submission_receipt_is_distinct_from_public_wall_json(api_client, prefix, endpoint):
+    response = api_client.post(f"{prefix}/{endpoint}", json={
+        "type": "message", "content": "A synthetic receipt contract example.",
+        "display_mode": "named", "submitted_name": "Synthetic submitter",
+    })
+    assert response.status_code == 201
+    receipt = response.json()
+    assert receipt["submitted_name"] == "Synthetic submitter"
+    assert receipt["status"] == "pending"
+    assert receipt["ai_consent"] is False
+    for field in ("moderation_notes", "ai_redacted_content", "ai_index_error"):
+        assert receipt[field] is None
+    assert api_client.get(f"{prefix}/tributes/{receipt['id']}").status_code == 404

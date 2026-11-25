@@ -10,7 +10,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     locale: "en-CA",
     timezoneId: "UTC",
-    reducedMotion: "reduce",
+    contextOptions: { reducedMotion: "reduce" },
     trace: "retain-on-failure",
     serviceWorkers: "block",
   },
@@ -19,7 +19,7 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" } },
   ],
   webServer: {
-    command: "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
+    command: "npm run build:baseline && npm run preview:baseline",
     url: "http://127.0.0.1:4173",
     reuseExistingServer: false,
     env: { VITE_API_BASE_URL: "" },

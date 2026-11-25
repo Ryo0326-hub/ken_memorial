@@ -17,28 +17,46 @@ test.afterEach(async ({ page }) => {
   expect(diagnostics.get(page)).toEqual([]);
 });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, context }) => {
   const unexpected: string[] = [];
   diagnostics.set(page, unexpected);
-  page.on("pageerror", error => unexpected.push(error.message));
-  await page.route("**/*", async route => {
+  context.on("weberror", error => unexpected.push(error.error().message));
+  await context.routeWebSocket("**/*", socket => {
+    unexpected.push(`Unexpected WebSocket: ${socket.url()}`);
+    socket.close();
+  });
+  await context.route("**/*", async route => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.origin !== "http://127.0.0.1:4173") {
-      // External fonts/telemetry are deliberately unavailable in the baseline.
+    const knownFont = request.method() === "GET" && (
+      (url.origin === "https://fonts.googleapis.com" && url.pathname === "/css2" && request.resourceType() === "stylesheet") ||
+      (url.origin === "https://fonts.gstatic.com" && request.resourceType() === "font")
+    );
+    const knownTelemetry = request.method() === "GET" && request.resourceType() === "script" && (
+      (url.origin === "http://127.0.0.1:4173" && url.pathname === "/_vercel/speed-insights/script.js") ||
+      (url.origin === "https://va.vercel-scripts.com" && url.pathname === "/v1/speed-insights/script.js")
+    );
+    if (knownFont || knownTelemetry) {
       await route.abort();
       return;
     }
-    if (url.pathname === "/api/tributes" && request.method() === "GET") {
+    if (url.origin !== "http://127.0.0.1:4173") {
+      unexpected.push(`Unexpected request: ${request.method()} ${url.href}`);
+      await route.abort();
+    } else if (url.pathname === "/api/tributes" && request.method() === "GET") {
       await route.fulfill({ json: [tribute] });
     } else if (url.pathname === "/api/tributes" && request.method() === "POST") {
       expect(request.postDataJSON()).toMatchObject({ ai_consent: false, display_mode: "anonymous", submitted_name: null });
       await route.fulfill({ status: 201, json: { id: "submitted-test" } });
-    } else if (url.pathname.startsWith("/api/")) {
-      unexpected.push(`${request.method()} ${url.pathname}`);
-      await route.abort();
-    } else {
+    } else if (request.method() === "GET" && (
+      (request.resourceType() === "document" && ["/", "/submit"].includes(url.pathname)) ||
+      (url.pathname.startsWith("/assets/") && ["script", "stylesheet"].includes(request.resourceType())) ||
+      (request.resourceType() === "image" && /\.(png|jpg|gif|svg)$/.test(url.pathname))
+    )) {
       await route.continue();
+    } else {
+      unexpected.push(`Unexpected request: ${request.method()} ${url.href}`);
+      await route.abort();
     }
   });
   // Store only test diagnostics, never any application data.
@@ -60,4 +78,28 @@ test("wall and submission remain usable on desktop and mobile", async ({ page },
   await testInfo.attach("Submission baseline", { path: testInfo.outputPath("submission.png"), contentType: "image/png" });
   await page.getByRole("button", { name: "Submit tribute" }).click();
   await expect(page.getByText(/awaiting moderation/)).toBeVisible();
+});
+
+test("network guard records and blocks unexpected external destinations", async ({ page, context }) => {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    await fetch("https://unexpected.example.invalid/guard-probe").catch(() => undefined);
+  });
+  expect(diagnostics.get(page)).toEqual(["Unexpected request: GET https://unexpected.example.invalid/guard-probe"]);
+  const popup = await context.newPage();
+  await popup.goto("/");
+  await popup.evaluate(async () => {
+    await fetch("/health").catch(() => undefined);
+    await fetch("/api").catch(() => undefined);
+    new WebSocket("ws://127.0.0.1:4173/guard-probe");
+  });
+  await expect.poll(() => diagnostics.get(page)).toEqual([
+    "Unexpected request: GET https://unexpected.example.invalid/guard-probe",
+    "Unexpected request: GET http://127.0.0.1:4173/health",
+    "Unexpected request: GET http://127.0.0.1:4173/api",
+    "Unexpected WebSocket: ws://127.0.0.1:4173/guard-probe",
+  ]);
+  await popup.close();
+  // This request is deliberate: consume the expected diagnostic before teardown.
+  diagnostics.get(page)!.length = 0;
 });

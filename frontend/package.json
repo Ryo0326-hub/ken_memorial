@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:baseline": "vite build --config vite.browser.config.ts",
+    "preview:baseline": "vite preview --config vite.browser.config.ts --host 127.0.0.1 --port 4173 --strictPort"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.4",

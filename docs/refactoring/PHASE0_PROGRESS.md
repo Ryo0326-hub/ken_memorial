@@ -13,10 +13,10 @@
 
 ## Tasks
 
-- Task 1: complete. Clean virtualenv and isolated configuration; final offline suite: 89 passed, 2 deselected. Network guard verified.
+- Task 1: complete. Clean virtualenv and isolated configuration; final offline suite: 95 passed, 2 deselected. Network guard verified.
 - Task 2: complete. Real HTTP contracts across both prefixes and submission aliases pass with the complete offline suite.
 - Task 3: complete. 8 React tests, production build, 2 desktop/mobile Playwright checks passed. Four synthetic screenshots captured.
-- Task 4: implementation complete; verification partial. PostgreSQL service, guarded integration tests, CI, lockfiles, ADR and run guide written. PostgreSQL execution, Docker build and hosted CI remain unverified. Final review pending.
+- Task 4: implementation complete; verification partial. PostgreSQL service, guarded integration tests, CI, lockfiles, ADR and run guide written. PostgreSQL execution, Docker build and hosted CI remain unverified. Final review completed; fixes recorded below.
 
 ## Execution decisions and evidence
 
@@ -28,3 +28,21 @@
 - The initial frontend tests passed on Vitest 2, then all 8 tests and the build passed again on Vitest 5/Vite 8.
 - Integration fixture inspection corrected URL percent interpolation and avoided the migration's seeded draft version 1 so uniqueness checks target the intended index. These are unexecuted PostgreSQL test corrections, not claimed runtime fixes.
 - Existing Vite config emits a future native-loader warning for __dirname; the current build succeeds.
+
+## Final review and fix pass
+
+- Fresh reviewer inspected af2eeda..103f797. Review verdict: fixes required before adoption.
+- Fixed libpq redirection: hostile PGHOSTADDR/PGSERVICE/PGOPTIONS test failed before sanitization, then passed; all PostgreSQL connection paths pin loopback.
+- Fixed public-schema fallback: socket-free fixture regression failed on an attempted CREATE before preflight; now refuses populated public schema before writes. Migrated table ownership is additionally asserted.
+- Fixed browser isolation implementation: external-request diagnostic regression reproduced RED; moved to isolated preview config, context request/WebSocket guards and explicit static/known-resource policy. Final GREEN browser run is BLOCKED by listen EPERM after session permission change. Earlier original two browser tests passed.
+- Strengthened vector-order assertion with two queries producing opposite rankings while both rows meet threshold. PostgreSQL runtime verification remains BLOCKED, not claimed GREEN.
+- Characterized submission receipts separately with four tests and clarified the PRD's read-versus-receipt contract. No response DTO changed.
+- Final: minor (deferred): advertised Node range includes odd releases excluded by Vitest; verified runtime remains pinned to Node 22.20.0.
+- Final: minor (deferred): add second-draft PostgreSQL assertion to prove active-only uniqueness.
+- Final: Ruling: leave the final browser and PostgreSQL gates explicitly open rather than bypass sandbox restrictions — source and offline tests remain reviewable — cost if wrong: integration-specific defects may remain.
+- Final: Ruling: keep submission receipt behavior compatible while documenting its broader DTO — narrowing requires a separate API decision — cost if wrong: callers continue receiving more fields than necessary.
+- Final: Ruling: preserve the recovered isolated branch and provide a patch instead of merging synthetic history — upstream applicability requires restored files — cost if wrong: user must resolve original working-copy differences.
+- Reviewer declined runtime PostgreSQL/Docker/CI outcomes, original upstream applicability, production visual equivalence and real iOS/restored memory UI. These remain explicitly unverified or outside the compatibility scope; none is implied by passing offline tests.
+
+- Final config check found reducedMotion was not a top-level Playwright option. Moved it under contextOptions; standalone browser/config TypeScript check now passes.
+- Final verification: 95 offline backend tests passed with hostile synthetic libpq settings; 8 React tests passed; production and baseline builds passed. Revised browser execution remains blocked.

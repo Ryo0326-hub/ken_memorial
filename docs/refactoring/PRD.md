@@ -90,7 +90,7 @@ The proposed architecture and priorities are engineering recommendations for rev
 | Contract | Required regression evidence |
 | --- | --- |
 | Public wall | Only approved, public tributes; anonymous author labels; current filters, featured ordering, dates, and pagination semantics. |
-| Public payloads | No submitted private name, moderation notes, AI review text, or internal metadata appears in public HTTP JSON. Test through FastAPI response serialization. |
+| Public wall/detail payloads | No submitted private name, moderation notes, AI review text, or internal metadata appears in public read HTTP JSON. Test through FastAPI response serialization. Submission receipts currently return the broader Tribute schema to the submitting caller; this existing discrepancy is characterized in Phase 0 and requires a separate response-contract decision before narrowing. |
 | Images | Supported formats and 3 MB limit remain; `include_images=false` avoids embedded image payloads; hidden/private images are denied by the origin endpoint. Document existing cache revocation behavior separately. |
 | Submissions | Server validation, pending-by-default moderation, current styling, and separate unchecked AI consent remain. |
 | Admin actions | Login, expiry, denied access, edit, approve/reject/hide/unhide, pin/unpin, and explicit null-field updates remain consistent. |
