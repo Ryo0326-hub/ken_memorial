@@ -6,8 +6,8 @@ import type {
   ModerationAction, ModerationFilter, PersonaDraft, PersonaProfileDto,
 } from "./types";
 
-export function loginAdmin(payload: AdminLoginRequest): Promise<AdminLoginResponse> {
-  return requestJson("/api/admin/login", { method: "POST", json: payload, fallback: "Login failed" });
+export function loginAdmin(payload: AdminLoginRequest, signal?: AbortSignal): Promise<AdminLoginResponse> {
+  return requestJson("/api/admin/login", { method: "POST", json: payload, signal, fallback: "Login failed" });
 }
 
 /** Bind protected endpoints to the current session; the caller owns login/storage/navigation. */
@@ -39,11 +39,11 @@ export function createAdminApi(token: string, onUnauthorized: () => void) {
         fallback: `Failed to ${action.replace("ai-", "")} AI memory`,
       });
     },
-    listPersonas(): Promise<PersonaProfileDto[]> {
-      return requestJson("/api/admin/ai/personas", { auth, fallback: "Request failed" });
+    listPersonas(signal?: AbortSignal): Promise<PersonaProfileDto[]> {
+      return requestJson("/api/admin/ai/personas", { auth, signal, fallback: "Request failed" });
     },
-    listFeedback(): Promise<FeedbackDto[]> {
-      return requestJson("/api/admin/ai/feedback", { auth, fallback: "Request failed" });
+    listFeedback(signal?: AbortSignal): Promise<FeedbackDto[]> {
+      return requestJson("/api/admin/ai/feedback", { auth, signal, fallback: "Request failed" });
     },
     savePersonaDraft(id: string, payload: PersonaDraft): Promise<void> {
       return requestVoid(personaPath(id), { auth, method: "PATCH", json: payload, fallback: "Request failed" });

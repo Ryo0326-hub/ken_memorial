@@ -32,3 +32,14 @@ export type ChatStreamEvent =
   | { type: "delta"; text: string }
   | { type: "final"; request_id: string; grounding_mode: GroundingMode; sources: SourceCard[] }
   | { type: "error"; message: string };
+
+/** UI-only turn; a pending assistant is never persisted as a completed answer. */
+export type ChatTurn = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  pending?: boolean;
+  request_id?: string;
+  grounding_mode?: GroundingMode;
+  sources?: SourceCard[];
+};

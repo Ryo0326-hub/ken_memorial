@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AdminAiPanel } from "./AdminAiPanel";
 import type { FeedbackDto, PersonaProfileDto } from "@/features/admin/types";
-import { jsonResponse, mockApi } from "../test/api";
+import { jsonResponse, mockApi } from "@/test/api";
 
 const persona: PersonaProfileDto = {
   id: "profile-1", version: 1, status: "draft", profile: { values: ["Synthetic value"] },

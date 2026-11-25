@@ -97,3 +97,12 @@ it("returns an unread NDJSON response and accepts no-content mutations", async (
   mockApi(() => new Response(null, { status: 204 }));
   await expect(requestVoid("/api/example", { method: "POST", fallback: "Failed" })).resolves.toBeUndefined();
 });
+
+it("ignores a protected response that arrives after cancellation instead of logging out", async () => {
+  const controller = new AbortController();
+  const onUnauthorized = vi.fn();
+  mockApi(() => { controller.abort(); return jsonResponse({ detail: "Obsolete session response" }, 401); });
+  await expect(requestResponse("/api/admin/example", { fallback: "Failed", signal: controller.signal,
+    auth: { token: "synthetic-token", onUnauthorized } })).rejects.toMatchObject({ name: "AbortError" });
+  expect(onUnauthorized).not.toHaveBeenCalled();
+});

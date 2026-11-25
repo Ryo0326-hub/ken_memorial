@@ -67,6 +67,8 @@ export async function requestResponse(path: string, options: RequestOptions): Pr
     headers,
     body: json === undefined ? undefined : JSON.stringify(json),
   });
+  // Fetch implementations or proxies may finish despite an earlier cancellation.
+  init.signal?.throwIfAborted();
   if (auth && (response.status === 401 || response.status === 403)) {
     auth.onUnauthorized();
     throw new ApiError(response.status, "Session expired. Please sign in again.");
