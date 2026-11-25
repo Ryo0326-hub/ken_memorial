@@ -1,3 +1,5 @@
+"""Authentication HTTP adapter; credential hardening is a later phase."""
+
 from fastapi import APIRouter, HTTPException, status
 
 from app.schemas.admin import AdminLoginRequest, AdminLoginResponse

@@ -1,0 +1,39 @@
+@startuml
+skinparam shadowing false
+actor Client
+participant "Chat route" as HTTP
+participant "Chat workflow" as UseCase
+participant "Repositories" as Repo
+participant "Checked generation" as Generate
+database "Database" as DB
+Client -> HTTP : POST messages/stream
+HTTP -> UseCase : prepare stream
+UseCase -> Repo : active profile, rate events
+Repo -> DB : read and stage
+UseCase -> DB : commit admission
+alt rejected
+  UseCase --> HTTP : typed error
+  HTTP --> Client : JSON status/detail
+else admitted
+  UseCase --> HTTP : immutable context, no session
+  HTTP --> Client : NDJSON status
+  HTTP -> UseCase : complete stream reply (session factory)
+  activate UseCase
+  UseCase -> Repo : chosen profile
+  UseCase -> Generate : generate with owned session
+  Generate -> Repo : eligible memory candidates
+  Generate -> Generate : provider and complete output checks
+  alt answer checked
+    Generate -> Repo : stage metadata
+    Generate -> DB : commit generation
+    Generate --> UseCase : answer DTO
+    UseCase --> HTTP : close session, return checked result
+    HTTP --> Client : status, word deltas, final
+  else failure
+    Generate --> UseCase : failure
+    UseCase --> HTTP : close session
+    HTTP --> Client : safe error record
+  end
+  deactivate UseCase
+end
+@enduml

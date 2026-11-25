@@ -1,13 +1,14 @@
-import base64
-import binascii
+"""Tribute business rules and transaction boundaries."""
+
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
-from app.models.tribute import TributeModel
 from app.config import settings
+from app.media import decode_image_data_url
+from app.models.tribute import TributeModel
+from app.repositories.tributes import TributeRepository
 from app.schemas.admin import AdminTributePatch
 from app.schemas.tribute import (
     DisplayMode,
@@ -19,9 +20,13 @@ from app.schemas.tribute import (
     AIUseStatus,
     PaperTheme,
 )
+from app.services.errors import BadRequestError
 
 
 def create_submission(db: Session, payload: SubmissionCreate) -> TributeModel:
+    """Create a pending submission and commit its existing consent metadata."""
+    if payload.display_mode == DisplayMode.named and not (payload.submitted_name or "").strip():
+        raise BadRequestError("submitted_name is required for named submissions")
     if payload.display_mode == DisplayMode.anonymous:
         display_name = "Anonymous"
     else:
@@ -55,9 +60,10 @@ def create_submission(db: Session, payload: SubmissionCreate) -> TributeModel:
         ai_use_status=(AIUseStatus.pending_review if payload.ai_consent else AIUseStatus.excluded),
     )
 
-    db.add(tribute)
+    repository = TributeRepository(db)
+    repository.stage(tribute)
     db.commit()
-    db.refresh(tribute)
+    repository.refresh(tribute)
     return tribute
 
 
@@ -71,126 +77,37 @@ def list_public_tributes(
     page_size: int = 20,
     include_images: bool = True,
 ) -> list[TributeModel | dict[str, Any]]:
-    page = max(1, page)
-    page_size = min(max(1, page_size), 100)
-
-    filters = [
-        TributeModel.status == TributeStatus.approved,
-        TributeModel.visibility == Visibility.public,
-    ]
-
-    if tribute_type:
-        filters.append(TributeModel.type == tribute_type)
-    if year_tag:
-        filters.append(TributeModel.year_tag == year_tag)
-    if anonymous is not None:
-        mode = DisplayMode.anonymous if anonymous else DisplayMode.named
-        filters.append(TributeModel.display_mode == mode)
-    if featured_only:
-        filters.append(TributeModel.is_featured.is_(True))
-
-    if include_images:
-        query: Select[tuple[TributeModel]] = select(TributeModel).where(*filters)
-        query = query.order_by(TributeModel.is_featured.desc(), TributeModel.created_at.desc())
-        query = query.offset((page - 1) * page_size).limit(page_size)
-        return list(db.scalars(query).all())
-
-    query = select(
-        TributeModel.id,
-        TributeModel.type,
-        TributeModel.title,
-        TributeModel.content,
-        TributeModel.display_mode,
-        TributeModel.submitted_name,
-        TributeModel.relationship_to_ken,
-        TributeModel.year_tag,
-        TributeModel.occasion_date,
-        TributeModel.sticky_note_color,
-        TributeModel.pen_style,
-        TributeModel.paper_theme,
-        TributeModel.decorations,
-        TributeModel.public_display_name,
-        TributeModel.status,
-        TributeModel.visibility,
-        TributeModel.moderation_notes,
-        TributeModel.submitted_at,
-        TributeModel.is_featured,
-        TributeModel.created_at,
-        TributeModel.updated_at,
-        TributeModel.approved_at,
-        TributeModel.image_data_url.is_not(None).label("has_image"),
-    ).where(*filters)
-    query = query.order_by(TributeModel.is_featured.desc(), TributeModel.created_at.desc())
-    query = query.offset((page - 1) * page_size).limit(page_size)
-    rows = db.execute(query).mappings().all()
-    tributes: list[dict[str, Any]] = []
-    for row in rows:
-        tribute = dict(row)
-        tribute["image_data_url"] = None
-        tributes.append(tribute)
-    return tributes
+    """Read the public wall; the API applies the explicit public response schema."""
+    return TributeRepository(db).list_public_tributes(
+        tribute_type, year_tag, anonymous, featured_only, page, page_size, include_images
+    )
 
 
 def list_tributes_by_status(
-    db: Session,
-    status: TributeStatus | None = None,
-    page: int = 1,
-    page_size: int = 50,
+    db: Session, status: TributeStatus | None = None, page: int = 1, page_size: int = 50
 ) -> list[TributeModel]:
-    page = max(1, page)
-    page_size = min(max(1, page_size), 100)
-
-    query: Select[tuple[TributeModel]] = select(TributeModel)
-    if status:
-        query = query.where(TributeModel.status == status)
-
-    query = query.order_by(TributeModel.created_at.desc())
-    query = query.offset((page - 1) * page_size).limit(page_size)
-    return list(db.scalars(query).all())
+    """Read the moderation queue with the existing page limits."""
+    return TributeRepository(db).list_tributes_by_status(status, page, page_size)
 
 
 def get_by_id(db: Session, tribute_id: str) -> TributeModel | None:
-    query: Select[tuple[TributeModel]] = select(TributeModel).where(TributeModel.id == tribute_id)
-    return db.scalars(query).first()
+    """Read a record for a protected use case."""
+    return TributeRepository(db).get_by_id(tribute_id)
 
 
 def get_public_by_id(db: Session, tribute_id: str) -> TributeModel | None:
-    query: Select[tuple[TributeModel]] = select(TributeModel).where(
-        TributeModel.id == tribute_id,
-        TributeModel.status == TributeStatus.approved,
-        TributeModel.visibility == Visibility.public,
-    )
-    return db.scalars(query).first()
+    """Read a record only when currently approved and public."""
+    return TributeRepository(db).get_public_by_id(tribute_id)
 
 
 def get_public_image_data(db: Session, tribute_id: str) -> tuple[str, bytes] | None:
-    query = select(TributeModel.image_data_url).where(
-        TributeModel.id == tribute_id,
-        TributeModel.status == TributeStatus.approved,
-        TributeModel.visibility == Visibility.public,
-    )
-    image_data_url = db.scalars(query).first()
-    if not image_data_url:
-        return None
-    return decode_image_data_url(image_data_url)
-
-
-def decode_image_data_url(image_data_url: str) -> tuple[str, bytes] | None:
-    if not image_data_url.startswith("data:image/") or ";base64," not in image_data_url:
-        return None
-
-    header, encoded = image_data_url.split(",", 1)
-    media_type = header[5:].split(";")[0]
-    if media_type not in {"image/jpeg", "image/png", "image/webp"}:
-        return None
-
-    try:
-        return media_type, base64.b64decode(encoded, validate=True)
-    except (binascii.Error, ValueError):
-        return None
+    """Decode an image only after its public visibility is checked."""
+    image_data_url = TributeRepository(db).get_public_image_url(tribute_id)
+    return decode_image_data_url(image_data_url) if image_data_url else None
 
 
 def set_status(db: Session, tribute: TributeModel, status: TributeStatus) -> TributeModel:
+    """Commit a moderation status transition; indexing is orchestrated separately."""
     tribute.status = status
     tribute.reviewed_at = datetime.now(timezone.utc)
     if status == TributeStatus.approved:
@@ -199,22 +116,26 @@ def set_status(db: Session, tribute: TributeModel, status: TributeStatus) -> Tri
         tribute.approved_at = now
     tribute.updated_at = datetime.now(timezone.utc)
 
-    db.add(tribute)
+    repository = TributeRepository(db)
+    repository.stage(tribute)
     db.commit()
-    db.refresh(tribute)
+    repository.refresh(tribute)
     return tribute
 
 
 def set_featured(db: Session, tribute: TributeModel, is_featured: bool) -> TributeModel:
+    """Commit the featured flag without changing index eligibility."""
     tribute.is_featured = is_featured
     tribute.updated_at = datetime.now(timezone.utc)
-    db.add(tribute)
+    repository = TributeRepository(db)
+    repository.stage(tribute)
     db.commit()
-    db.refresh(tribute)
+    repository.refresh(tribute)
     return tribute
 
 
 def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributePatch) -> TributeModel:
+    """Validate and commit the existing nullable-field and consent patch rules."""
     candidate_content = payload.content.strip() if payload.content is not None else tribute.content
     candidate_title = payload.title if payload.title is not None else tribute.title
     candidate_theme = payload.paper_theme or tribute.paper_theme
@@ -292,7 +213,8 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
 
     tribute.updated_at = datetime.now(timezone.utc)
 
-    db.add(tribute)
+    repository = TributeRepository(db)
+    repository.stage(tribute)
     db.commit()
-    db.refresh(tribute)
+    repository.refresh(tribute)
     return tribute

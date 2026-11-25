@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+"""HTTP aliases for tribute submission."""
 
-from app.db import get_db
-from app.schemas.tribute import DisplayMode, SubmissionCreate, Tribute
+from fastapi import APIRouter
+
+from app.api.dependencies import DatabaseSession
+from app.schemas.tribute import SubmissionCreate, Tribute
 from app.services.tributes import create_submission as create_submission_service
 
 router = APIRouter(tags=["submissions"])
@@ -10,7 +11,5 @@ router = APIRouter(tags=["submissions"])
 
 @router.post("/submissions", response_model=Tribute, status_code=201)
 @router.post("/tributes", response_model=Tribute, status_code=201)
-def create_submission(payload: SubmissionCreate, db: Session = Depends(get_db)) -> Tribute:
-    if payload.display_mode == DisplayMode.named and not (payload.submitted_name or "").strip():
-        raise HTTPException(status_code=400, detail="submitted_name is required for named submissions")
-    return create_submission_service(db, payload)
+def create_submission(payload: SubmissionCreate, db: DatabaseSession) -> Tribute:
+    return Tribute.model_validate(create_submission_service(db, payload))

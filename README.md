@@ -209,3 +209,5 @@ and the compatibility decision.
 See [Phase 1 transport and wire contracts](docs/refactoring/PHASE1.md) for the implemented frontend module boundaries and verification results.
 
 See [Phase 2 frontend module boundaries](docs/refactoring/PHASE2.md) for the page/hook split, chat lifecycle, CSS and verification.
+
+See [Phase 3 backend service and data boundaries](docs/refactoring/PHASE3.md) for the repositories, use cases, transaction ownership and verification.

@@ -13,7 +13,7 @@ from app.schemas.tribute import (
     DisplayMode,
     PenStyle,
     StickyNoteColor,
-    Tribute,
+    PublicTribute,
     TributeStatus,
     TributeType,
     Visibility,
@@ -66,7 +66,7 @@ class PublicTributePerformanceTest(unittest.TestCase):
         self.assertIn("include_images", inspect.signature(public.get_tributes).parameters)
         with self.session_factory() as db:
             payload = [
-                Tribute.model_validate(tribute).model_dump(mode="json")
+                PublicTribute.model_validate(tribute).model_dump(mode="json")
                 for tribute in public.get_tributes(include_images=False, db=db)
             ]
 

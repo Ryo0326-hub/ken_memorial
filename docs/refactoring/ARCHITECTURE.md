@@ -151,3 +151,16 @@ request can promote a pending answer. The ordered CSS entry preserves the exact
 compiled stylesheet. See [Phase 2](PHASE2.md), [frontend boundaries](diagrams/phase2-frontend.puml)
 and [chat lifecycle](diagrams/phase2-chat-lifecycle.puml). Backend boundaries remain
 the proposed next phase; browser/real DB verification limitations are recorded.
+
+
+## Implemented milestone: Phase 3 (2026-11-25)
+
+The HTTP adapters delegate to application services and five session-bound
+repository classes. The service-owned transaction sequencing is unchanged from
+the prior implementation; repositories issue SQLAlchemy queries and stage records
+without committing. The stream workflow owns an independent session and returns
+checked answer data before NDJSON deltas. See [Phase 3](PHASE3.md),
+[backend architecture](diagrams/phase3-backend.puml) and
+[stream sequence](diagrams/phase3-chat-sequence.puml). The next phase
+addresses transaction integrity and provider composition, not a new deployable
+backend service.

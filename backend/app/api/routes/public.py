@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy.orm import Session
+"""Public wall and image HTTP adapters; response schemas enforce the allowlist."""
 
-from app.db import get_db
+from fastapi import APIRouter, HTTPException, Response
+
+from app.api.dependencies import DatabaseSession
 from app.schemas.tribute import PublicTribute, TributeType, normalize_tribute_type
 from app.services.tributes import get_public_by_id, get_public_image_data, list_public_tributes
 
@@ -10,6 +11,7 @@ router = APIRouter(tags=["public"])
 
 @router.get("/tributes", response_model=list[PublicTribute])
 def get_tributes(
+    db: DatabaseSession,
     type: str | None = None,
     year: int | None = None,
     featured: bool = False,
@@ -17,7 +19,6 @@ def get_tributes(
     page: int = 1,
     page_size: int = 20,
     include_images: bool = True,
-    db: Session = Depends(get_db),
 ) -> list[PublicTribute]:
     tribute_type: TributeType | None = None
     if type is not None:
@@ -25,7 +26,7 @@ def get_tributes(
             tribute_type = TributeType(normalize_tribute_type(type))
         except ValueError as exc:
             raise HTTPException(status_code=422, detail="Unknown tribute type") from exc
-    return list_public_tributes(
+    records = list_public_tributes(
         db,
         tribute_type,
         year,
@@ -35,10 +36,11 @@ def get_tributes(
         page_size,
         include_images,
     )
+    return [PublicTribute.model_validate(record) for record in records]
 
 
 @router.get("/tributes/{tribute_id}/image", response_class=Response)
-def get_tribute_image(tribute_id: str, db: Session = Depends(get_db)) -> Response:
+def get_tribute_image(tribute_id: str, db: DatabaseSession) -> Response:
     image = get_public_image_data(db, tribute_id)
     if not image:
         raise HTTPException(status_code=404, detail="Tribute image not found")
@@ -52,8 +54,8 @@ def get_tribute_image(tribute_id: str, db: Session = Depends(get_db)) -> Respons
 
 
 @router.get("/tributes/{tribute_id}", response_model=PublicTribute)
-def get_tribute_detail(tribute_id: str, db: Session = Depends(get_db)) -> PublicTribute:
+def get_tribute_detail(tribute_id: str, db: DatabaseSession) -> PublicTribute:
     tribute = get_public_by_id(db, tribute_id)
     if not tribute:
         raise HTTPException(status_code=404, detail="Tribute not found")
-    return tribute
+    return PublicTribute.model_validate(tribute)
