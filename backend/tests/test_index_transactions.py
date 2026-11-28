@@ -35,7 +35,7 @@ def indexable_id(tribute_factory):
     ).id
 
 
-@pytest.mark.parametrize("mutation", ["exclude", "hide", "withdraw", "withdraw_restore", "edit", "reindex"])
+@pytest.mark.parametrize("mutation", ["exclude", "hide", "withdraw", "withdraw_restore", "clear_text", "edit", "reindex"])
 @pytest.mark.parametrize("provider_fails", [False, True])
 def test_only_current_revision_can_complete(
     db_session, indexable_id, mutation, provider_fails,
@@ -59,6 +59,8 @@ def test_only_current_revision_can_complete(
                         patch_tribute(later, indexable_id, AdminTributePatch(
                             ai_consent=True, ai_consent_basis="contributor_confirmed",
                         ), Embedder)
+                elif mutation == "clear_text":
+                    patch_tribute(later, indexable_id, AdminTributePatch(ai_redacted_content=None), Embedder)
                 elif mutation == "edit":
                     patch_tribute(later, indexable_id, AdminTributePatch(ai_redacted_content=REVISED), Embedder)
                 else:
@@ -74,7 +76,7 @@ def test_only_current_revision_can_complete(
     assert result.ai_index_revision >= 2
     assert result.ai_index_error is None
     chunks = list(db_session.scalars(select(MemoryChunkModel)))
-    if mutation in {"exclude", "hide", "withdraw"}:
+    if mutation in {"exclude", "hide", "withdraw", "clear_text"}:
         assert chunks == []
         assert retrieve_memories(db_session, VECTOR) == []
         if mutation != "hide":

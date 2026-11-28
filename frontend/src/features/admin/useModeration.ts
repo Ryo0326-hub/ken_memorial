@@ -83,8 +83,10 @@ export function useModeration(token: string, onUnauthorized: () => void) {
   }
   async function savePatch() {
     if (!selectedTribute || !patchForm) return;
+    const patch = toModerationPatch(patchForm, selectedTribute);
+    if (Object.keys(patch).length === 0) return;
     await runCommand(async () => {
-      const updated = await api.patchTribute(selectedTribute.id, toModerationPatch(patchForm));
+      const updated = await api.patchTribute(selectedTribute.id, patch);
       // Refresh below owns the selection; retain returned data if the current query fails.
       if (active.current && filter.current === statusFilter && selectedId.current === updated.id) {
         selectTribute(updated);

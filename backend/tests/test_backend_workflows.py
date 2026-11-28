@@ -345,3 +345,52 @@ def test_fixed_chat_refusal_does_not_construct_an_ai_provider(
     assert response.status_code == 200
     assert response.json()["grounding_mode"] == "safety"
     assert constructions == []
+
+
+@pytest.mark.parametrize("stale_state", [None, "pending_review", "included", "index_error"])
+def test_ordinary_patch_preserves_explicit_exclusion(
+    api_client, tribute_factory, admin_headers, gateway, stale_state,
+):
+    tribute = tribute_factory(ai_consent=True, ai_consent_basis="submitter_opt_in",
+                               ai_consent_policy_version="synthetic-policy",
+                               ai_redacted_content="Previously approved memory.")
+    url = f"/api/admin/tributes/{tribute.id}"
+    response = api_client.patch(url, headers=admin_headers, json={
+        "moderation_notes": "Synthetic review.", "ai_consent": True, "ai_use_status": stale_state,
+    })
+    assert response.status_code == (200 if stale_state is None else 409)
+    current = api_client.get(url, headers=admin_headers).json()
+    assert current["ai_use_status"] == "excluded"
+    assert gateway.embedded == []
+
+
+@pytest.mark.parametrize("change", [
+    {"ai_consent": False}, {"status": "hidden"}, {"visibility": "private"},
+    {"ai_redacted_content": "   "},
+])
+def test_patch_inclusion_validates_prospective_state_before_saving(
+    api_client, tribute_factory, admin_headers, gateway, change,
+):
+    fields = dict(ai_consent=True, ai_consent_basis="submitter_opt_in",
+                  ai_consent_policy_version="synthetic-policy", ai_use_status="pending_review",
+                  ai_redacted_content="Previously reviewed synthetic text.")
+    tribute = tribute_factory(**(fields | change))
+    url = f"/api/admin/tributes/{tribute.id}"
+    before = api_client.get(url, headers=admin_headers).json()
+    rejected = api_client.patch(url, headers=admin_headers, json={
+        "ai_use_status": "included", "title": "Title must roll back",
+    })
+    assert rejected.status_code == 409
+    assert api_client.get(url, headers=admin_headers).json() == before
+    assert gateway.embedded == []
+
+
+def test_admin_reads_never_expose_legacy_provider_diagnostics(api_client, tribute_factory, admin_headers):
+    tribute = tribute_factory(ai_use_status="index_error",
+                               ai_index_error="TimeoutError: Private synthetic provider diagnostic")
+    detail = api_client.get(f"/api/admin/tributes/{tribute.id}", headers=admin_headers)
+    listing = api_client.get("/api/admin/tributes", headers=admin_headers)
+    for response in (detail, listing):
+        assert response.status_code == 200
+        assert "Private synthetic provider diagnostic" not in response.text
+        assert "Try reindexing." in response.text

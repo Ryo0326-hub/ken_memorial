@@ -9,11 +9,11 @@ This phase implements RF-07 and RF-08 in the [refactoring PRD](PRD.md). The bran
 1. Lock the tribute row and read its current consent, visibility and moderation state. Validate an explicit inclusion or reindex request before changing the row. An invalid request returns 409 with the original record intact.
 2. Apply the accepted moderation or AI changes and increment the tribute's index revision in the same commit. Delete superseded chunks before starting an embedding request. Existing chunks with matching text hashes and embedding model can be reused. An operation that needs embeddings commits the `pending_review` state with no eligible chunks.
 3. Generate embeddings outside the database transaction. Lock the row again before saving results. Commit the replacement chunks and `included` status together only if the revision, pending state and authorization still match.
-4. Discard both successful and failed provider responses if a later edit, hide, withdrawal, exclusion or reindex request changed the revision. A failed provider call for the current revision stores a fixed retry message and `index_error`.
+4. Discard both successful and failed provider responses if a later edit, hide, withdrawal, exclusion or reindex request changed the revision. A failed provider call for the current revision stores a fixed retry message and `index_error`. The admin response uses that same safe message for legacy errors.
 
-The approval handoff continues to use reviewed public content when an opted-in tribute has no separate sanitized text. An explicitly excluded tribute requires **Include & index** to return to AI use. **Retry indexing** operates on the current saved sanitized text. Concurrent retry requests can each call the provider, with only the latest accepted revision eligible to commit.
+The approval handoff continues to use reviewed public content when an opted-in tribute has no separate sanitized text. Clearing previously reviewed text excludes the tribute from AI use. The **Include & index** action can include it again with new reviewed text. **Retry indexing** operates on the current saved sanitized text. The moderation editor sends only changed fields, so an ordinary save preserves consent and visibility changes made after the form loaded. Concurrent retry requests can each call the provider, with only the latest accepted revision eligible to commit.
 
-A failure before the first commit rolls back the moderation action and chunk changes. A final database write failure rolls back chunk insertion and leaves the accepted revision pending. A new authorized retry can finish it. There is no background worker for pending operations.
+A failure before the first commit rolls back the moderation action and chunk changes. A final database write failure rolls back chunk insertion and leaves the accepted revision pending. An administrator can retry the pending operation using the saved text.
 
 ## Provider and concurrency boundaries
 
@@ -31,5 +31,5 @@ The lock coordination assumes the application's default PostgreSQL isolation lev
 
 - Offline backend and frontend checks, including failure injection and OpenAPI comparison, are recorded in [the verification log](PHASE4_PROGRESS.md).
 - The PostgreSQL suite in the [local runbook](PHASE0.md) covers fresh migrations and vector retrieval as well as parallel profile writes, both shared rate-limit keys and exclusion during an embedding call.
-- Migration `0010_ai_index_revision` adds a non-null revision with default zero. Apply it before starting the Phase 4 backend. Quiesce older moderation and persona writers when switching versions so every writer follows the same locks and revision protocol.
+- Migration `0010_ai_index_revision` adds a non-null revision with default zero. Apply it before starting the Phase 4 backend. Drain older moderation, persona and chat admission requests when switching versions so every writer follows the same locks and revision protocol.
 - If rolling back the application, allow Phase 4 requests to finish first. The previous backend can read the schema with the added column. Leave the column in place for a subsequent rollout.

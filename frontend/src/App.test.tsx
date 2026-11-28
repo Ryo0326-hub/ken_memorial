@@ -78,7 +78,9 @@ describe("existing memorial experience", () => {
 it("saves moderation fields with explicit nulls, then performs a quick action", async () => {
   localStorage.setItem("ken_admin_token", "synthetic-admin-token");
   window.history.replaceState({}, "", "/admin/tributes");
-  let record = adminTribute({ type: "memory_recollection", title: null, occasion_date: "2024-01-01", paper_theme: "wildflower_corners" });
+  let record = adminTribute({ type: "memory_recollection", title: null, occasion_date: "2024-01-01", paper_theme: "wildflower_corners",
+    ai_consent: true, ai_consent_basis: "submitter_opt_in", ai_use_status: "pending_review",
+    ai_redacted_content: "An approved synthetic excerpt." });
   let patch: Record<string, unknown> | undefined;
   let approved = false;
   mockApi((url, init) => {
@@ -90,7 +92,9 @@ it("saves moderation fields with explicit nulls, then performs a quick action", 
     }
     if (url.pathname === `/api/admin/tributes/${record.id}` && init.method === "PATCH") {
       patch = JSON.parse(String(init.body));
-      record = { ...record, occasion_date: null, moderation_notes: "Synthetic review" };
+      // Consent was withdrawn after this editor loaded the record.
+      record = { ...record, occasion_date: null, moderation_notes: "Synthetic review",
+        ai_consent: false, ai_consent_basis: null, ai_use_status: "excluded" };
       return jsonResponse(record);
     }
     if (url.pathname === `/api/admin/tributes/${record.id}/approve` && init.method === "POST") {
@@ -104,10 +108,10 @@ it("saves moderation fields with explicit nulls, then performs a quick action", 
   await user.clear(await screen.findByLabelText("Occasion Date"));
   await user.type(screen.getByLabelText("Moderation Notes"), "Synthetic review");
   await user.click(screen.getByRole("button", { name: "Save Changes" }));
-  await waitFor(() => expect(patch).toMatchObject({ occasion_date: null, moderation_notes: "Synthetic review", paper_theme: "wildflower_corners", decorations: [], ai_consent: false, ai_consent_basis: null }));
+  await waitFor(() => expect(patch).toEqual({ occasion_date: null, moderation_notes: "Synthetic review" }));
   expect(patch).not.toHaveProperty("type");
   expect(patch).not.toHaveProperty("sticky_note_color");
-  await screen.findByRole("button", { name: "Save Changes" });
+  await waitFor(() => expect(screen.getByLabelText("Valid AI consent recorded")).not.toBeChecked());
   await user.click(screen.getByRole("button", { name: "Approve" }));
   expect(await screen.findByText("No tributes found for this status.")).toBeVisible();
 });
@@ -281,7 +285,8 @@ it("does not invalidate a new admin login when an old write responds 401", async
   });
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole("button", { name: "Save Changes" }));
+  await user.type(await screen.findByLabelText("Moderation Notes"), "A pending synthetic edit");
+  await user.click(screen.getByRole("button", { name: "Save Changes" }));
   expect(writeStarted).toBe(true);
   await user.click(screen.getByRole("button", { name: "Logout" }));
   await user.type(screen.getByLabelText("Admin Email"), "admin@example.test");

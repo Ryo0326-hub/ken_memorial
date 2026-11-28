@@ -43,24 +43,31 @@ export function makePatchForm(tribute: AdminTributeDto): AdminPatchForm {
   };
 }
 
-/** Preserve the existing explicit nulls, including date and AI-consent fields. */
-export function toModerationPatch(patchForm: AdminPatchForm): AdminTributePatch {
-  return {
-    title: patchForm.title || null,
-    content: patchForm.content || null,
-    relationship_to_ken: patchForm.relationship_to_ken || null,
-    year_tag: patchForm.year_tag ? Number(patchForm.year_tag) : null,
-    occasion_date: patchForm.occasion_date || null,
-    moderation_notes: patchForm.moderation_notes || null,
-    visibility: patchForm.visibility,
-    moderation_status: patchForm.moderation_status,
-    featured: patchForm.featured,
-    image_data_url: patchForm.image_data_url,
-    paper_theme: patchForm.paper_theme,
-    decorations: patchForm.decorations,
-    ai_consent: patchForm.ai_consent,
-    ai_consent_basis: patchForm.ai_consent ? patchForm.ai_consent_basis || null : null,
-    ai_redacted_content: patchForm.ai_redacted_content || null,
-    ai_use_status: patchForm.ai_use_status
-  };
+/** Send only deliberately changed fields so an ordinary save preserves later moderation actions. */
+export function toModerationPatch(form: AdminPatchForm, selectedTribute: AdminTributeDto): AdminTributePatch {
+  const original = makePatchForm(selectedTribute);
+  const patch: AdminTributePatch = {};
+  if (form.title !== original.title) patch.title = form.title || null;
+  if (form.content !== original.content) patch.content = form.content || null;
+  if (form.relationship_to_ken !== original.relationship_to_ken) patch.relationship_to_ken = form.relationship_to_ken || null;
+  if (form.year_tag !== original.year_tag) patch.year_tag = form.year_tag ? Number(form.year_tag) : null;
+  if (form.occasion_date !== original.occasion_date) patch.occasion_date = form.occasion_date || null;
+  if (form.moderation_notes !== original.moderation_notes) patch.moderation_notes = form.moderation_notes || null;
+  if (form.visibility !== original.visibility) patch.visibility = form.visibility;
+  if (form.moderation_status !== original.moderation_status) patch.moderation_status = form.moderation_status;
+  if (form.featured !== original.featured) patch.featured = form.featured;
+  if (form.image_data_url !== original.image_data_url) patch.image_data_url = form.image_data_url;
+  if (form.paper_theme !== original.paper_theme) patch.paper_theme = form.paper_theme;
+  if (JSON.stringify(form.decorations) !== JSON.stringify(original.decorations)) patch.decorations = form.decorations;
+
+  if (form.ai_consent !== original.ai_consent) {
+    patch.ai_consent = form.ai_consent;
+    patch.ai_consent_basis = form.ai_consent ? form.ai_consent_basis || null : null;
+  } else if (form.ai_consent && form.ai_consent_basis !== original.ai_consent_basis) {
+    patch.ai_consent_basis = form.ai_consent_basis || null;
+  }
+  if (form.ai_redacted_content !== original.ai_redacted_content) {
+    patch.ai_redacted_content = form.ai_redacted_content || null;
+  }
+  return patch;
 }

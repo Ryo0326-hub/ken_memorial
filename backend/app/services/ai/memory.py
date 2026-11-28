@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-from math import isfinite
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from math import isfinite
 
 from sqlalchemy.orm import Session
 
@@ -14,13 +14,10 @@ from app.models.ai import EMBEDDING_DIMENSIONS, MemoryChunkModel
 from app.models.tribute import TributeModel
 from app.repositories.memories import MemoryRepository, RetrievedMemory
 from app.repositories.tributes import TributeRepository
-from app.schemas.tribute import AIUseStatus, TributeStatus, Visibility
+from app.schemas.tribute import AI_INDEX_RETRY_MESSAGE, AIUseStatus, TributeStatus, Visibility
 from app.services.ai.gateway import EmbedderFactory
-from app.services.errors import NotFoundError
+from app.services.errors import ConflictError, NotFoundError
 from app.services.transactions import commit_on_success
-
-
-INDEX_ERROR_MESSAGE = "The memory could not be indexed. Try reindexing."
 
 
 @dataclass(frozen=True)
@@ -37,6 +34,16 @@ class IndexOperation:
 def has_ai_consent(tribute: TributeModel) -> bool:
     """Require explicit consent, its source and the policy it was recorded under."""
     return bool(tribute.ai_consent and tribute.ai_consent_basis and tribute.ai_consent_policy_version)
+
+
+def validate_index_request(tribute: TributeModel, text: str, *, action: str) -> None:
+    """Check consent, publication and reviewed text before persisting a request."""
+    if not has_ai_consent(tribute):
+        raise ConflictError("Valid contributor AI consent is required")
+    if tribute.status != TributeStatus.approved or tribute.visibility != Visibility.public:
+        raise ConflictError(f"Only approved, public tributes can be {action}")
+    if not text:
+        raise ConflictError("Sanitized AI memory text is required")
 
 
 def _can_index(tribute: TributeModel) -> bool:
@@ -157,7 +164,7 @@ def finish_memory_index(
         ):
             if vectors is None:
                 current.ai_use_status = AIUseStatus.index_error
-                current.ai_index_error = INDEX_ERROR_MESSAGE
+                current.ai_index_error = AI_INDEX_RETRY_MESSAGE
             else:
                 _write_memory_index(db, current, operation, vectors)
     return current

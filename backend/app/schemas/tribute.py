@@ -3,7 +3,10 @@ import binascii
 from datetime import date, datetime
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
+
+
+AI_INDEX_RETRY_MESSAGE = "The memory could not be indexed. Try reindexing."
 
 
 class TributeType(str, Enum):
@@ -197,6 +200,12 @@ class Tribute(BaseModel):
     ai_redacted_content: str | None = None
     ai_indexed_at: datetime | None = None
     ai_index_error: str | None = None
+
+    @field_validator("ai_index_error")
+    @classmethod
+    def safe_index_error(cls, value: str | None) -> str | None:
+        """Show the same safe message for current and legacy provider errors."""
+        return AI_INDEX_RETRY_MESSAGE if value else None
 
     @computed_field
     @property

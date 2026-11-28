@@ -118,7 +118,7 @@ def apply_status(tribute: TributeModel, status: TributeStatus) -> None:
 
 
 def apply_admin_patch(tribute: TributeModel, payload: AdminTributePatch) -> None:
-    """Validate the entire patch before changing the locked tribute."""
+    """Apply validated field edits before the service stages database changes."""
     candidate_content = payload.content.strip() if payload.content is not None else tribute.content
     candidate_title = payload.title if payload.title is not None else tribute.title
     candidate_theme = payload.paper_theme or tribute.paper_theme
@@ -138,6 +138,14 @@ def apply_admin_patch(tribute: TributeModel, payload: AdminTributePatch) -> None
 
     if payload.ai_consent and payload.ai_consent_basis is None and tribute.ai_consent_basis is None:
         raise ConflictError("An AI consent basis is required when recording consent")
+
+    new_consent = payload.ai_consent is True and not tribute.ai_consent
+    if (
+        tribute.ai_use_status == AIUseStatus.excluded
+        and payload.ai_use_status not in {None, AIUseStatus.excluded}
+        and not (new_consent and payload.ai_use_status == AIUseStatus.pending_review)
+    ):
+        raise ConflictError("Use Include & index to include an excluded tribute")
 
     if payload.title is not None:
         tribute.title = payload.title.strip() or None
@@ -179,7 +187,7 @@ def apply_admin_patch(tribute: TributeModel, payload: AdminTributePatch) -> None
             tribute.ai_consent_basis = payload.ai_consent_basis or tribute.ai_consent_basis
             tribute.ai_consent_policy_version = settings.ai_consent_policy_version
             tribute.ai_consent_at = tribute.ai_consent_at or datetime.now(timezone.utc)
-            if tribute.ai_use_status == AIUseStatus.excluded:
+            if new_consent and tribute.ai_use_status == AIUseStatus.excluded:
                 tribute.ai_use_status = AIUseStatus.pending_review
     elif payload.ai_consent_basis is not None:
         tribute.ai_consent_basis = payload.ai_consent_basis
