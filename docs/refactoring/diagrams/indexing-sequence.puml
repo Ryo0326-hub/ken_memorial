@@ -1,0 +1,55 @@
+@startuml
+title Proposed AI indexing — transaction and concurrency boundaries
+skinparam backgroundColor #FAFBFD
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam sequenceArrowColor #64748B
+skinparam participantBackgroundColor #EFF6FF
+skinparam participantBorderColor #64748B
+
+actor Admin
+participant "HTTP route" as Route
+participant "Governance service" as Service
+database "Repository / PostgreSQL" as DB
+participant "Embedding gateway" as Gateway
+
+Admin -> Route : include or reindex
+Route -> Service : authenticated command
+group Transaction A: lock and validate before writes
+Service -> DB : lock / read current state and revision\nvalidate command + consent + publication
+alt invalid consent / publication / input
+  Service -> DB : end transaction without mutations
+else accepted
+  Service -> DB : record accepted pending operation\ncapture revision; stale chunks ineligible
+  DB --> Service : committed operation revision
+end
+end
+alt rejected command
+  Service --> Route : typed conflict; no writes
+  Route --> Admin : 409
+else accepted command
+  Service -> Gateway : generate embeddings outside DB transaction
+  alt provider failure
+    Gateway --> Service : safe failure category
+    Service -> DB : if revision still matches, record index_error\nkeep stale chunks ineligible
+    Service --> Route : indexing failure result
+  else embeddings ready
+    Gateway --> Service : vectors
+    group Short transaction B
+      Service -> DB : lock and re-read state + revision
+      alt revision changed or indexing permission withdrawn
+        Service -> DB : discard stale result; preserve newer state
+      else accepted pending operation still authorized
+        Service -> DB : replace chunks + mark included atomically
+      end
+    end
+    Service --> Route : current outcome
+  end
+  Route --> Admin : serialized outcome
+end
+note over Service,DB
+  Exact revision/locking mechanism is chosen in the Phase 4 plan.
+  Pending operation completion differs from retrieval eligibility.
+  Consent withdrawal during provider work must never be undone.
+end note
+@enduml

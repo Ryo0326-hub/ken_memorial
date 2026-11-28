@@ -7,6 +7,7 @@ Ken Memorial is a digital tribute wall and living memory archive focused on resp
 - `docs/PRD.md`: product requirements (v1 draft)
 - `docs/ARCHITECTURE.md`: proposed technical architecture
 - `docs/MVP_BACKLOG.md`: implementation phases and milestones
+- [Refactoring PRD](docs/refactoring/PRD.md): source audit, proposed PlantUML architecture, coding guidelines, and phased cleanup requirements
 - `frontend/`: TypeScript memorial web app scaffold
 - `backend/`: Python FastAPI API scaffold
 - `infra/`: deployment and environment templates
