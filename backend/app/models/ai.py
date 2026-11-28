@@ -12,6 +12,9 @@ from app.schemas.chat import FeedbackRating
 from app.schemas.persona import PersonaStatus
 
 
+EMBEDDING_DIMENSIONS = 1536
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -52,7 +55,7 @@ class MemoryChunkModel(Base):
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    embedding: Mapped[list[float]] = mapped_column(Vector(1536), nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS), nullable=False)
     embedding_model: Mapped[str] = mapped_column(String(100), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(

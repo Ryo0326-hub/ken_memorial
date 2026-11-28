@@ -9,6 +9,7 @@ from app.config import settings
 from app.models.ai import PersonaProfileModel
 from app.schemas.chat import AI_MEMORIAL_NOTICE, ChatConfig, ChatMessageRequest, ChatMessageResponse
 from app.services.ai.chat import create_chat_response
+from app.services.ai.gateway import ChatGatewayFactory
 from app.services.ai.persona import get_active_persona, require_persona
 from app.services.ai.rate_limit import RateLimitExceeded, enforce_rate_limit
 from app.services.errors import RateLimitedError, ServiceError, UnavailableError
@@ -67,11 +68,13 @@ def _admit_chat(db: Session, payload: ChatMessageRequest, client_host: str) -> t
     return active, safety_identifier
 
 
-def answer_chat(db: Session, payload: ChatMessageRequest, client_host: str) -> ChatMessageResponse:
+def answer_chat(
+    db: Session, payload: ChatMessageRequest, client_host: str, gateway_factory: ChatGatewayFactory
+) -> ChatMessageResponse:
     """Admit and generate a fully checked JSON answer; hide unexpected provider errors."""
     persona, identifier = _admit_chat(db, payload, client_host)
     try:
-        return create_chat_response(db, payload, persona, identifier)
+        return create_chat_response(db, payload, persona, identifier, gateway_factory)
     except ServiceError:
         raise
     except Exception as exc:
@@ -85,13 +88,13 @@ def prepare_stream_reply(db: Session, payload: ChatMessageRequest, client_host: 
 
 
 def complete_stream_reply(
-    prepared: PreparedStreamReply, session_factory: Callable[[], Session]
+    prepared: PreparedStreamReply, session_factory: Callable[[], Session], gateway_factory: ChatGatewayFactory
 ) -> ChatMessageResponse:
     """Generate inside a separate owned session, closing it before emitting deltas.
 
-    The selected profile identity and existing checked-response behavior are
-    retained; profile-vs-request concurrency semantics are Phase 4 work.
+    The turn uses the version selected at admission, including if a newer
+    version is activated before generation starts.
     """
     with session_factory() as db:
         persona = require_persona(db, prepared.persona_id)
-        return create_chat_response(db, prepared.payload, persona, prepared.safety_identifier)
+        return create_chat_response(db, prepared.payload, persona, prepared.safety_identifier, gateway_factory)

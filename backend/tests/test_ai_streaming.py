@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from app.api.streaming import encode_stream_event, iter_answer_chunks
 from app.schemas.chat import GroundingMode, ModelChatOutput
-from app.services.ai.openai_gateway import OpenAIGateway
+from app.integrations.openai_gateway import OpenAIGateway
 
 
 class FakeResponses:

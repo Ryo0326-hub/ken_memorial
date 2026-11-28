@@ -3,33 +3,57 @@
 from __future__ import annotations
 
 import hashlib
+from math import isfinite
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.ai import MemoryChunkModel
+from app.models.ai import EMBEDDING_DIMENSIONS, MemoryChunkModel
 from app.models.tribute import TributeModel
 from app.repositories.memories import MemoryRepository, RetrievedMemory
 from app.repositories.tributes import TributeRepository
 from app.schemas.tribute import AIUseStatus, TributeStatus, Visibility
-from app.services.ai.openai_gateway import OpenAIGateway
+from app.services.ai.gateway import EmbedderFactory
+from app.services.errors import NotFoundError
+from app.services.transactions import commit_on_success
 
 
-def is_eligible_for_ai(tribute: TributeModel) -> bool:
-    """Check the existing full AI retrieval eligibility rule."""
+INDEX_ERROR_MESSAGE = "The memory could not be indexed. Try reindexing."
+
+
+@dataclass(frozen=True)
+class IndexOperation:
+    """Snapshot of an accepted index operation with no session-bound values."""
+
+    tribute_id: str
+    revision: int
+    texts: tuple[str, ...]
+    content_hashes: tuple[str, ...]
+    embedding_model: str
+
+
+def has_ai_consent(tribute: TributeModel) -> bool:
+    """Require explicit consent, its source and the policy it was recorded under."""
+    return bool(tribute.ai_consent and tribute.ai_consent_basis and tribute.ai_consent_policy_version)
+
+
+def _can_index(tribute: TributeModel) -> bool:
     return bool(
         tribute.status == TributeStatus.approved
         and tribute.visibility == Visibility.public
-        and tribute.ai_consent
-        and tribute.ai_consent_basis is not None
-        and tribute.ai_consent_policy_version
-        and tribute.ai_use_status == AIUseStatus.included
+        and has_ai_consent(tribute)
         and (tribute.ai_redacted_content or "").strip()
     )
 
 
-def prepare_approved_tribute_for_indexing(tribute: TributeModel) -> TributeModel:
+def is_eligible_for_ai(tribute: TributeModel) -> bool:
+    """Check the existing full AI retrieval eligibility rule."""
+    return _can_index(tribute) and tribute.ai_use_status == AIUseStatus.included
+
+
+def prepare_approved_tribute_for_indexing(tribute: TributeModel) -> None:
     """Complete the AI-review handoff when an opted-in tribute is approved.
 
     Public approval is the human review boundary. A pending-review tribute can
@@ -39,18 +63,15 @@ def prepare_approved_tribute_for_indexing(tribute: TributeModel) -> TributeModel
     ready_for_review_handoff = bool(
         tribute.status == TributeStatus.approved
         and tribute.visibility == Visibility.public
-        and tribute.ai_consent
-        and tribute.ai_consent_basis is not None
-        and tribute.ai_consent_policy_version
+        and has_ai_consent(tribute)
         and tribute.ai_use_status in {AIUseStatus.pending_review, AIUseStatus.included}
     )
     if not ready_for_review_handoff:
-        return tribute
+        return
 
     if not (tribute.ai_redacted_content or "").strip():
         tribute.ai_redacted_content = tribute.content.strip()
     tribute.ai_use_status = AIUseStatus.included
-    return tribute
 
 
 def chunk_memory_text(text: str, target_chars: int = 1600, overlap_chars: int = 180) -> list[str]:
@@ -73,85 +94,95 @@ def chunk_memory_text(text: str, target_chars: int = 1600, overlap_chars: int = 
     return chunks
 
 
-def remove_memory_chunks(db: Session, tribute: TributeModel) -> None:
-    """Remove indexed chunks and commit the accompanying index metadata."""
-    MemoryRepository(db).delete_chunks(tribute.id)
+def stage_memory_index(db: Session, tribute: TributeModel) -> IndexOperation | None:
+    """Invalidate prior operations and stage an index change under the tribute lock."""
+    repository = MemoryRepository(db)
+    tribute.ai_index_revision += 1
+    if is_eligible_for_ai(tribute):
+        texts = tuple(chunk_memory_text(tribute.ai_redacted_content or ""))
+        hashes = tuple(hashlib.sha256(content.encode("utf-8")).hexdigest() for content in texts)
+        model = settings.openai_embedding_model
+        existing = repository.list_chunks(tribute.id)
+        if len(existing) == len(texts) and all(
+            chunk.chunk_index == index
+            and chunk.content_hash == hashes[index]
+            and chunk.embedding_model == model
+            for index, chunk in enumerate(existing)
+        ):
+            tribute.ai_indexed_at = tribute.ai_indexed_at or datetime.now(timezone.utc)
+            tribute.ai_index_error = None
+            return None
+
+        _clear_index(repository, tribute)
+        tribute.ai_use_status = AIUseStatus.pending_review
+        return IndexOperation(tribute.id, tribute.ai_index_revision, texts, hashes, model)
+
+    _clear_index(repository, tribute)
+    return None
+
+
+def _clear_index(repository: MemoryRepository, tribute: TributeModel) -> None:
+    repository.delete_chunks(tribute.id)
     tribute.ai_indexed_at = None
     tribute.ai_index_error = None
-    TributeRepository(db).stage(tribute)
-    db.commit()
 
 
-def sync_tribute_memory(
-    db: Session,
-    tribute: TributeModel,
-    gateway: OpenAIGateway | None = None,
+def finish_memory_index(
+    db: Session, tribute: TributeModel, operation: IndexOperation | None, gateway_factory: EmbedderFactory
 ) -> TributeModel:
-    """Preserve current index commit/rollback sequencing; atomic indexing is Phase 4."""
-    prepare_approved_tribute_for_indexing(tribute)
-    if not is_eligible_for_ai(tribute):
-        remove_memory_chunks(db, tribute)
-        return tribute
-
-    texts = chunk_memory_text((tribute.ai_redacted_content or "").strip())
-    content_hashes = [hashlib.sha256(content.encode("utf-8")).hexdigest() for content in texts]
-    memory_repository = MemoryRepository(db)
-    tribute_repository = TributeRepository(db)
-    existing = memory_repository.list_chunks(tribute.id)
-    if (
-        len(existing) == len(texts)
-        and all(
-            item.chunk_index == index
-            and item.content_hash == content_hashes[index]
-            and item.embedding_model == settings.openai_embedding_model
-            for index, item in enumerate(existing)
-        )
-    ):
-        tribute.ai_indexed_at = tribute.ai_indexed_at or datetime.now(timezone.utc)
-        tribute.ai_index_error = None
-        tribute_repository.stage(tribute)
-        db.commit()
-        tribute_repository.refresh(tribute)
+    """Embed outside the transaction, then commit only the still-current operation."""
+    if operation is None:
         return tribute
 
     try:
-        gateway = gateway or OpenAIGateway()
-        embeddings = gateway.embed(texts)
-        if len(embeddings) != len(texts):
-            raise RuntimeError("Embedding provider returned an unexpected number of vectors")
+        vectors = gateway_factory().embed(list(operation.texts))
+        if len(vectors) != len(operation.texts) or any(
+            len(vector) != EMBEDDING_DIMENSIONS or not all(isfinite(value) for value in vector)
+            for vector in vectors
+        ):
+            raise ValueError("Invalid embedding vectors")
+    except Exception:
+        # Provider exceptions can contain input text or credentials.
+        vectors = None
 
-        memory_repository.delete_chunks(tribute.id)
-        for index, (content, embedding) in enumerate(zip(texts, embeddings, strict=True)):
-            memory_repository.stage_chunk(
-                MemoryChunkModel(
-                    tribute_id=tribute.id,
-                    chunk_index=index,
-                    content=content,
-                    content_hash=content_hashes[index],
-                    embedding=embedding,
-                    embedding_model=settings.openai_embedding_model,
-                )
-            )
-        tribute.ai_use_status = AIUseStatus.included
-        tribute.ai_indexed_at = datetime.now(timezone.utc)
-        tribute.ai_index_error = None
-        tribute_repository.stage(tribute)
-        db.commit()
-        tribute_repository.refresh(tribute)
-        return tribute
-    except Exception as exc:
-        db.rollback()
-        current = tribute_repository.get_by_primary_key(tribute.id)
+    repository = TributeRepository(db)
+    with commit_on_success(db):
+        current = repository.get_by_id(operation.tribute_id, for_update=True)
         if current is None:
-            raise
-        prepare_approved_tribute_for_indexing(current)
-        current.ai_use_status = AIUseStatus.index_error
-        current.ai_index_error = f"{type(exc).__name__}: {str(exc)[:500]}"
-        current.ai_indexed_at = None
-        tribute_repository.stage(current)
-        db.commit()
-        tribute_repository.refresh(current)
-        return current
+            raise NotFoundError("Tribute not found")
+        if (
+            current.ai_index_revision == operation.revision
+            and current.ai_use_status == AIUseStatus.pending_review
+            and _can_index(current)
+        ):
+            if vectors is None:
+                current.ai_use_status = AIUseStatus.index_error
+                current.ai_index_error = INDEX_ERROR_MESSAGE
+            else:
+                _write_memory_index(db, current, operation, vectors)
+    return current
+
+
+def _write_memory_index(
+    db: Session, tribute: TributeModel, operation: IndexOperation, vectors: list[list[float]]
+) -> None:
+    repository = MemoryRepository(db)
+    for index, (content, content_hash, vector) in enumerate(
+        zip(operation.texts, operation.content_hashes, vectors, strict=True)
+    ):
+        repository.stage_chunk(
+            MemoryChunkModel(
+                tribute_id=operation.tribute_id,
+                chunk_index=index,
+                content=content,
+                content_hash=content_hash,
+                embedding=vector,
+                embedding_model=operation.embedding_model,
+            )
+        )
+    tribute.ai_use_status = AIUseStatus.included
+    tribute.ai_indexed_at = datetime.now(timezone.utc)
+    tribute.ai_index_error = None
 
 
 def retrieve_memories(

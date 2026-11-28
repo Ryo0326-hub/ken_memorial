@@ -40,7 +40,7 @@ from sqlalchemy.pool import StaticPool
 from app.db import Base, get_db
 from app.main import app
 from app.models.tribute import TributeModel
-from app.services.ai.openai_gateway import OpenAIGateway
+from app.integrations.openai_gateway import OpenAIGateway
 
 
 @pytest.fixture(autouse=True)

@@ -1,0 +1,36 @@
+@startuml
+title Phase 4 tribute indexing
+actor Moderator
+participant "Moderation service" as Service
+database PostgreSQL as DB
+participant "Embedding gateway" as Gateway
+
+Moderator -> Service: Approve, include or reindex
+group Validate and stage
+  Service -> DB: Lock tribute and read current state
+  break Ineligible command
+    Service -> DB: Roll back
+    Service --> Moderator: 409
+  end
+  break Matching chunks or revocation
+    Service -> DB: Commit current index state
+    Service --> Moderator: Current tribute
+  end
+  Service -> DB: Increment revision, clear chunks, mark pending
+  Service -> DB: Commit
+end
+
+Service -> Gateway: Embed the accepted text
+Gateway --> Service: Vectors or provider error
+group Complete the current revision
+  Service -> DB: Lock tribute and re-read state
+  alt Revision changed or permission withdrawn
+    Service -> DB: Release lock
+  else Provider failed
+    Service -> DB: Commit fixed retry error
+  else Revision and permission match
+    Service -> DB: Commit chunks and included status
+  end
+end
+Service --> Moderator: Current tribute
+@enduml

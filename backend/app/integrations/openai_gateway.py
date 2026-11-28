@@ -1,3 +1,5 @@
+"""OpenAI SDK adapter for moderation, embeddings and structured answers."""
+
 from __future__ import annotations
 
 import json

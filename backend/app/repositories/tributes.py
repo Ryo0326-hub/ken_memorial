@@ -23,10 +23,6 @@ class TributeRepository:
         """Refresh persisted values after the service commits."""
         self._db.refresh(tribute)
 
-    def get_by_primary_key(self, tribute_id: str) -> TributeModel | None:
-        """Reload by identity, including recovery after rollback."""
-        return self._db.get(TributeModel, tribute_id)
-
     def list_public_tributes(
         self,
         tribute_type: TributeType | None = None,
@@ -115,9 +111,11 @@ class TributeRepository:
         query = query.offset((page - 1) * page_size).limit(page_size)
         return list(self._db.scalars(query).all())
 
-    def get_by_id(self, tribute_id: str) -> TributeModel | None:
-        """Find one tribute regardless of publication state."""
+    def get_by_id(self, tribute_id: str, *, for_update: bool = False) -> TributeModel | None:
+        """Find a tribute and optionally lock and reload it before a write."""
         query: Select[tuple[TributeModel]] = select(TributeModel).where(TributeModel.id == tribute_id)
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
         return self._db.scalars(query).first()
 
     def get_public_by_id(self, tribute_id: str) -> TributeModel | None:

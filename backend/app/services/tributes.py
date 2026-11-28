@@ -106,36 +106,19 @@ def get_public_image_data(db: Session, tribute_id: str) -> tuple[str, bytes] | N
     return decode_image_data_url(image_data_url) if image_data_url else None
 
 
-def set_status(db: Session, tribute: TributeModel, status: TributeStatus) -> TributeModel:
-    """Commit a moderation status transition; indexing is orchestrated separately."""
+def apply_status(tribute: TributeModel, status: TributeStatus) -> None:
+    """Apply status and timestamps within the calling moderation transaction."""
+    now = datetime.now(timezone.utc)
     tribute.status = status
-    tribute.reviewed_at = datetime.now(timezone.utc)
+    tribute.reviewed_at = now
     if status == TributeStatus.approved:
-        now = datetime.now(timezone.utc)
         tribute.published_at = now
         tribute.approved_at = now
-    tribute.updated_at = datetime.now(timezone.utc)
-
-    repository = TributeRepository(db)
-    repository.stage(tribute)
-    db.commit()
-    repository.refresh(tribute)
-    return tribute
+    tribute.updated_at = now
 
 
-def set_featured(db: Session, tribute: TributeModel, is_featured: bool) -> TributeModel:
-    """Commit the featured flag without changing index eligibility."""
-    tribute.is_featured = is_featured
-    tribute.updated_at = datetime.now(timezone.utc)
-    repository = TributeRepository(db)
-    repository.stage(tribute)
-    db.commit()
-    repository.refresh(tribute)
-    return tribute
-
-
-def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributePatch) -> TributeModel:
-    """Validate and commit the existing nullable-field and consent patch rules."""
+def apply_admin_patch(tribute: TributeModel, payload: AdminTributePatch) -> None:
+    """Validate the entire patch before changing the locked tribute."""
     candidate_content = payload.content.strip() if payload.content is not None else tribute.content
     candidate_title = payload.title if payload.title is not None else tribute.title
     candidate_theme = payload.paper_theme or tribute.paper_theme
@@ -152,6 +135,9 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
         raise ConflictError("memory paper styling is only available for memory recollections")
     if tribute.type == TributeType.memory_recollection and (candidate_title or "").strip():
         raise ConflictError("memory recollections do not use a separate title")
+
+    if payload.ai_consent and payload.ai_consent_basis is None and tribute.ai_consent_basis is None:
+        raise ConflictError("An AI consent basis is required when recording consent")
 
     if payload.title is not None:
         tribute.title = payload.title.strip() or None
@@ -179,14 +165,10 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
     if payload.featured is not None:
         tribute.is_featured = payload.featured
     if payload.moderation_status is not None:
-        tribute.status = payload.moderation_status
-        tribute.reviewed_at = datetime.now(timezone.utc)
-        if payload.moderation_status == TributeStatus.approved:
-            now = datetime.now(timezone.utc)
-            tribute.published_at = now
-            tribute.approved_at = now
+        apply_status(tribute, payload.moderation_status)
 
-    if "ai_consent" in payload.model_fields_set:
+    consent_supplied = "ai_consent" in payload.model_fields_set
+    if consent_supplied:
         tribute.ai_consent = bool(payload.ai_consent)
         if not tribute.ai_consent:
             tribute.ai_consent_basis = None
@@ -194,8 +176,6 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
             tribute.ai_consent_at = None
             tribute.ai_use_status = AIUseStatus.excluded
         else:
-            if payload.ai_consent_basis is None and tribute.ai_consent_basis is None:
-                raise ConflictError("An AI consent basis is required when recording consent")
             tribute.ai_consent_basis = payload.ai_consent_basis or tribute.ai_consent_basis
             tribute.ai_consent_policy_version = settings.ai_consent_policy_version
             tribute.ai_consent_at = tribute.ai_consent_at or datetime.now(timezone.utc)
@@ -208,13 +188,7 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
         tribute.ai_redacted_content = (
             payload.ai_redacted_content.strip() if payload.ai_redacted_content else None
         )
-    if payload.ai_use_status is not None:
+    if payload.ai_use_status is not None and (not consent_supplied or payload.ai_consent):
         tribute.ai_use_status = payload.ai_use_status
 
     tribute.updated_at = datetime.now(timezone.utc)
-
-    repository = TributeRepository(db)
-    repository.stage(tribute)
-    db.commit()
-    repository.refresh(tribute)
-    return tribute

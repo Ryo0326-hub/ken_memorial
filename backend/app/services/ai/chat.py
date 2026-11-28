@@ -18,7 +18,7 @@ from app.schemas.chat import (
     SourceCard,
 )
 from app.services.ai.memory import retrieve_memories
-from app.services.ai.openai_gateway import OpenAIGateway
+from app.services.ai.gateway import ChatGatewayFactory
 from app.services.ai.prompt import build_ken_guide_instructions, build_ken_profile_evidence
 from app.services.ai.safety import (
     contains_first_person_ken_narration,
@@ -99,7 +99,7 @@ def create_chat_response(
     payload: ChatMessageRequest,
     persona: PersonaProfileModel,
     safety_identifier: str,
-    gateway: OpenAIGateway | None = None,
+    gateway_factory: ChatGatewayFactory,
 ) -> ChatMessageResponse:
     """Return an answer only after all existing output and source checks complete."""
     fixed_safety = deterministic_safety_response(payload.message)
@@ -108,7 +108,7 @@ def create_chat_response(
     if is_impersonation_request(payload.message):
         return _fixed_response(db, persona, IMPERSONATION_BOUNDARY, GroundingMode.safety)
 
-    gateway = gateway or OpenAIGateway()
+    gateway = gateway_factory()
     moderation_text = "\n".join(
         [item.content for item in payload.history] + [payload.message]
     )

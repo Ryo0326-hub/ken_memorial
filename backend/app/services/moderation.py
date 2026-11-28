@@ -1,36 +1,60 @@
-"""Protected tribute commands: look up records, apply rules, synchronize memory."""
+"""Protected tribute commands and their memory-index handoff."""
+
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
 from app.models.tribute import TributeModel
+from app.repositories.tributes import TributeRepository
 from app.schemas.admin import AdminTributePatch
 from app.schemas.tribute import TributeStatus
-from app.services.ai.memory import sync_tribute_memory
+from app.services.ai.gateway import EmbedderFactory
+from app.services.ai.memory import (
+    finish_memory_index,
+    prepare_approved_tribute_for_indexing,
+    stage_memory_index,
+)
 from app.services.errors import NotFoundError
-from app.services.tributes import apply_admin_patch, get_by_id, set_featured, set_status
+from app.services.transactions import commit_on_success
+from app.services.tributes import apply_admin_patch, apply_status
 
 
-def require_tribute(db: Session, tribute_id: str) -> TributeModel:
-    """Read a protected record or raise the shared missing-record failure."""
-    tribute = get_by_id(db, tribute_id)
+def require_tribute(db: Session, tribute_id: str, *, for_update: bool = False) -> TributeModel:
+    """Read a protected record, locking it when a command will mutate it."""
+    tribute = TributeRepository(db).get_by_id(tribute_id, for_update=for_update)
     if tribute is None:
         raise NotFoundError("Tribute not found")
     return tribute
 
 
-def patch_tribute(db: Session, tribute_id: str, payload: AdminTributePatch) -> TributeModel:
-    """Commit moderation fields, then perform the existing memory synchronization."""
-    tribute = require_tribute(db, tribute_id)
-    tribute = apply_admin_patch(db, tribute, payload)
-    return sync_tribute_memory(db, tribute)
+def patch_tribute(
+    db: Session, tribute_id: str, payload: AdminTributePatch, gateway_factory: EmbedderFactory
+) -> TributeModel:
+    """Commit the patch and index invalidation together before embedding."""
+    with commit_on_success(db):
+        tribute = require_tribute(db, tribute_id, for_update=True)
+        apply_admin_patch(tribute, payload)
+        prepare_approved_tribute_for_indexing(tribute)
+        operation = stage_memory_index(db, tribute)
+    return finish_memory_index(db, tribute, operation, gateway_factory)
 
 
-def change_status(db: Session, tribute_id: str, status: TributeStatus) -> TributeModel:
-    """Commit the status transition, then perform memory synchronization."""
-    tribute = require_tribute(db, tribute_id)
-    return sync_tribute_memory(db, set_status(db, tribute, status))
+def change_status(
+    db: Session, tribute_id: str, status: TributeStatus, gateway_factory: EmbedderFactory
+) -> TributeModel:
+    """Commit the status change and index eligibility together."""
+    with commit_on_success(db):
+        tribute = require_tribute(db, tribute_id, for_update=True)
+        apply_status(tribute, status)
+        prepare_approved_tribute_for_indexing(tribute)
+        operation = stage_memory_index(db, tribute)
+    return finish_memory_index(db, tribute, operation, gateway_factory)
 
 
 def change_featured(db: Session, tribute_id: str, featured: bool) -> TributeModel:
-    """Commit a pin/unpin operation without reindexing."""
-    return set_featured(db, require_tribute(db, tribute_id), featured)
+    """Commit a pin or unpin without invalidating the index."""
+    with commit_on_success(db):
+        tribute = require_tribute(db, tribute_id, for_update=True)
+        tribute.is_featured = featured
+        tribute.updated_at = datetime.now(timezone.utc)
+    return tribute

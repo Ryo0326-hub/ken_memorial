@@ -72,7 +72,7 @@ export function AiMemoryControls({ selectedTribute, patchForm, setPatchForm, sav
       <div className="cta-row">
         <ParticleButton type="button" size="sm" onClick={() => void runAiAction("ai-include")} disabled={saving || !patchForm.ai_consent || !patchForm.ai_redacted_content.trim()}>Include & index</ParticleButton>
         <ParticleButton type="button" size="sm" variant="soft" onClick={() => void runAiAction("ai-exclude")} disabled={saving}>Exclude & delete chunks</ParticleButton>
-        <ParticleButton type="button" size="sm" variant="soft" onClick={() => void runAiAction("ai-reindex")} disabled={saving || !patchForm.ai_consent || !patchForm.ai_redacted_content.trim()}>Retry indexing</ParticleButton>
+        <ParticleButton type="button" size="sm" variant="soft" onClick={() => void runAiAction("ai-reindex")} disabled={saving || selectedTribute.ai_use_status === "excluded" || !patchForm.ai_consent || !patchForm.ai_redacted_content.trim()}>Retry indexing</ParticleButton>
       </div>
     </div>
 

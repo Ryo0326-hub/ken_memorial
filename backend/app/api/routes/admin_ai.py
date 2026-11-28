@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends
 
-from app.api.dependencies import DatabaseSession
+from app.api.dependencies import AiGatewayFactory, DatabaseSession
 from app.schemas.admin import AdminAIIncludeRequest, AdminFeedbackPatch
 from app.schemas.chat import Feedback
 from app.schemas.persona import PersonaCreate, PersonaPatch, PersonaProfile
@@ -42,8 +42,8 @@ def activate_persona_version(
 
 
 @router.post("/tributes/{tribute_id}/ai-include", response_model=Tribute)
-def include_tribute_memory(tribute_id: str, payload: AdminAIIncludeRequest, db: DatabaseSession) -> Tribute:
-    return Tribute.model_validate(governance.include_tribute_memory(db, tribute_id, payload))
+def include_tribute_memory(tribute_id: str, payload: AdminAIIncludeRequest, db: DatabaseSession, gateway: AiGatewayFactory) -> Tribute:
+    return Tribute.model_validate(governance.include_tribute_memory(db, tribute_id, payload, gateway))
 
 
 @router.post("/tributes/{tribute_id}/ai-exclude", response_model=Tribute)
@@ -52,8 +52,8 @@ def exclude_tribute_memory(tribute_id: str, db: DatabaseSession) -> Tribute:
 
 
 @router.post("/tributes/{tribute_id}/ai-reindex", response_model=Tribute)
-def reindex_tribute_memory(tribute_id: str, db: DatabaseSession) -> Tribute:
-    return Tribute.model_validate(governance.reindex_tribute_memory(db, tribute_id))
+def reindex_tribute_memory(tribute_id: str, db: DatabaseSession, gateway: AiGatewayFactory) -> Tribute:
+    return Tribute.model_validate(governance.reindex_tribute_memory(db, tribute_id, gateway))
 
 
 @router.get("/ai/feedback", response_model=list[Feedback])

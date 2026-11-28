@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends
 
-from app.api.dependencies import DatabaseSession
+from app.api.dependencies import AiGatewayFactory, DatabaseSession
 from app.schemas.admin import AdminTributePatch
 from app.schemas.tribute import Tribute, TributeStatus
 from app.security import require_admin
@@ -28,28 +28,28 @@ def get_tribute(tribute_id: str, db: DatabaseSession) -> Tribute:
 
 
 @router.patch("/tributes/{tribute_id}", response_model=Tribute)
-def patch_tribute(tribute_id: str, payload: AdminTributePatch, db: DatabaseSession) -> Tribute:
-    return Tribute.model_validate(moderation.patch_tribute(db, tribute_id, payload))
+def patch_tribute(tribute_id: str, payload: AdminTributePatch, db: DatabaseSession, gateway: AiGatewayFactory) -> Tribute:
+    return Tribute.model_validate(moderation.patch_tribute(db, tribute_id, payload, gateway))
 
 
 @router.post("/tributes/{tribute_id}/approve", response_model=Tribute)
-def approve_tribute(tribute_id: str, db: DatabaseSession) -> Tribute:
-    return Tribute.model_validate(moderation.change_status(db, tribute_id, TributeStatus.approved))
+def approve_tribute(tribute_id: str, db: DatabaseSession, gateway: AiGatewayFactory) -> Tribute:
+    return Tribute.model_validate(moderation.change_status(db, tribute_id, TributeStatus.approved, gateway))
 
 
 @router.post("/tributes/{tribute_id}/reject", response_model=Tribute)
-def reject_tribute(tribute_id: str, db: DatabaseSession) -> Tribute:
-    return Tribute.model_validate(moderation.change_status(db, tribute_id, TributeStatus.rejected))
+def reject_tribute(tribute_id: str, db: DatabaseSession, gateway: AiGatewayFactory) -> Tribute:
+    return Tribute.model_validate(moderation.change_status(db, tribute_id, TributeStatus.rejected, gateway))
 
 
 @router.post("/tributes/{tribute_id}/hide", response_model=Tribute)
-def hide_tribute(tribute_id: str, db: DatabaseSession) -> Tribute:
-    return Tribute.model_validate(moderation.change_status(db, tribute_id, TributeStatus.hidden))
+def hide_tribute(tribute_id: str, db: DatabaseSession, gateway: AiGatewayFactory) -> Tribute:
+    return Tribute.model_validate(moderation.change_status(db, tribute_id, TributeStatus.hidden, gateway))
 
 
 @router.post("/tributes/{tribute_id}/unhide", response_model=Tribute)
-def unhide_tribute(tribute_id: str, db: DatabaseSession) -> Tribute:
-    return Tribute.model_validate(moderation.change_status(db, tribute_id, TributeStatus.approved))
+def unhide_tribute(tribute_id: str, db: DatabaseSession, gateway: AiGatewayFactory) -> Tribute:
+    return Tribute.model_validate(moderation.change_status(db, tribute_id, TributeStatus.approved, gateway))
 
 
 @router.post("/tributes/{tribute_id}/pin", response_model=Tribute)

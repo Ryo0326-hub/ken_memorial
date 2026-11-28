@@ -79,6 +79,8 @@ The form hook creates a typed request → tribute API module → shared HTTP tra
 
 ### Moderation and indexing
 
+[Phase 4 implementation and retry rules](PHASE4.md) · [Implemented PlantUML flow](diagrams/phase4-indexing.puml)
+
 ![Proposed indexing transaction sequence](diagrams/indexing-sequence.svg)
 
 [Editable PlantUML](diagrams/indexing-sequence.puml)
@@ -92,7 +94,7 @@ This sequence describes AI inclusion/reindexing, not every moderation action. Re
 
 Use distinct predicates: **may finish indexing** means the accepted operation still matches the revision and consent/publication/sanitized-content conditions; **may retrieve** requires successful inclusion and current indexed chunks. Do not reuse the current `is_eligible_for_ai()` for pending-operation completion: it requires `ai_use_status == included`. An explicit, valid include command may start from an excluded state, but a later exclude command invalidates that operation. Retry helpers must not automatically promote a superseded pending state.
 
-The implementation plan must choose the exact revision/locking mechanism and add any necessary migration. A content hash alone is insufficient when consent can be withdrawn and restored during the external call. Retry must not duplicate chunks or override a later administrator action. These are Phase 4 requirements, not claims about the current implementation.
+Phase 4 stores a monotonic index revision on each tribute and uses a PostgreSQL row lock for staging and completion. A content hash can reuse matching chunks. The revision also changes on consent withdrawal and restoration, so an older result cannot complete against the restored consent.
 
 ### Chat request
 

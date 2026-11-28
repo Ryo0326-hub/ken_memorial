@@ -80,7 +80,7 @@ def violations(path, layer):
         for name in imports(node):
             forbidden = {
                 "route": ("sqlalchemy", "app.models", "app.repositories", "app.db", "models", "repositories", "db"),
-                "service": ("fastapi", "app.api", "app.db", "api", "db"),
+                "service": ("fastapi", "openai", "app.api", "app.db", "app.integrations", "api", "db", "integrations"),
                 "repository": ("fastapi", "app.api", "app.services", "services", "api"),
                 "script": ("sqlalchemy", "app.models", "app.repositories"),
             }[layer]
