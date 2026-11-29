@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal, get_db
@@ -27,3 +27,11 @@ def get_ai_gateway_factory() -> ChatGatewayFactory:
 
 
 AiGatewayFactory = Annotated[ChatGatewayFactory, Depends(get_ai_gateway_factory)]
+
+
+def get_client_host(request: Request) -> str:
+    """Use the ASGI address established by the server's trusted proxy policy."""
+    return request.client.host if request.client else "unknown"
+
+
+ClientNetwork = Annotated[str, Depends(get_client_host)]

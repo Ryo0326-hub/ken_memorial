@@ -18,10 +18,12 @@ from app.models.ai import ChatRateEventModel, MemoryChunkModel, PersonaProfileMo
 from app.models.tribute import TributeModel
 from app.schemas.admin import AdminAIIncludeRequest
 from app.schemas.persona import PersonaCreate, PersonaProfileContent
+from app.services import abuse_control
 from app.services.ai import rate_limit
 from app.services.ai.governance import exclude_tribute_memory, include_tribute_memory
 from app.services.ai.memory import retrieve_memories
 from app.services.ai.persona import activate_persona_by_id, create_persona
+from app.services.errors import RateLimitedError
 from tests.integration.database import test_database_url
 
 pytestmark = [pytest.mark.postgres, pytest.mark.enable_socket]
@@ -233,3 +235,31 @@ def test_exclusion_can_commit_during_embedding(postgres_engine):
     with Session(postgres_engine) as db:
         assert db.scalar(select(func.count(MemoryChunkModel.id))) == 0
         assert retrieve_memories(db, [1.0] + [0.0] * 1535) == []
+
+
+
+@pytest.mark.parametrize(("scope", "policy", "limit_field"), [
+    ("login", abuse_control.admit_login_attempt, "admin_login_limit"),
+    ("submission", abuse_control.admit_submission_attempt, "submission_limit"),
+])
+def test_concurrent_public_requests_share_allowance(postgres_engine, monkeypatch, scope, policy, limit_field):
+    monkeypatch.setattr(abuse_control, "settings", replace(abuse_control.settings, **{limit_field: 1}))
+    count = 6
+    barrier = Barrier(count, timeout=10)
+
+    def admit(_index):
+        with Session(postgres_engine, autoflush=False) as db:
+            barrier.wait()
+            try:
+                policy(db, "198.51.100.92")
+            except RateLimitedError:
+                assert not db.in_transaction()
+                return False
+            return True
+
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        assert sum(pool.map(admit, range(count))) == 1
+    with Session(postgres_engine) as db:
+        events = list(db.scalars(select(ChatRateEventModel)))
+        assert len(events) == 1 and events[0].scope == scope
+        assert len(events[0].rate_key) == 64

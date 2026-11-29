@@ -47,8 +47,8 @@ Run from the repository root. These commands use no real database or AI credenti
 
 ```sh
 python3.14 -m venv backend/.venv
-backend/.venv/bin/python -m pip install -r backend/requirements-test.lock
-backend/.venv/bin/python -m pip install --no-deps -e backend
+backend/.venv/bin/python -m pip install --no-deps -r backend/requirements-test.lock
+backend/.venv/bin/python -m pip check
 cd backend
 .venv/bin/python -m pytest -q
 cd ../frontend

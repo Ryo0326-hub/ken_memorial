@@ -90,9 +90,9 @@ cp backend/.env.example backend/.env
 cd backend
 python -m venv .venv
 source .venv/bin/activate
-pip install -e .
+python -m pip install --no-deps -r requirements-runtime.lock
 alembic upgrade head
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --no-access-log
 ```
 
 The currently configured deployment database is Supabase rather than the older Neon setup
@@ -102,6 +102,7 @@ confirm the deployment database role can create that extension before applying i
 ### Full Local Stack
 
 ```bash
+cp .env.example .env # first run only
 docker compose up --build -d
 ```
 
@@ -129,7 +130,7 @@ docker compose up -d --build backend
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -146,13 +147,15 @@ VITE_API_BASE_URL=https://your-backend-domain
 
 ### Backend
 
+Use CPython 3.14.6. Copy `backend/.env.example` to `backend/.env` if you have yet to configure a local environment.
+
 ```bash
 cd backend
 python -m venv .venv
 source .venv/bin/activate
-pip install -e .
+python -m pip install --no-deps -r requirements-runtime.lock
 alembic upgrade head
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --no-access-log
 ```
 
 Open API: `http://localhost:8000`
@@ -195,10 +198,7 @@ consented memories.
 
 ## Next Build Steps
 
-1. Add stronger auth hardening (password hashing, refresh strategy, lockout)
-2. Add backend integration tests for admin patch and visibility rules
-3. Add anti-spam/rate limiting and optional captcha
-4. Deploy staging on AWS with CI/CD and secret management
+See the [refactoring roadmap](docs/refactoring/PRD.md#8-delivery-roadmap) for the remaining work.
 
 ## Refactoring baseline tests
 
@@ -213,3 +213,5 @@ See [Phase 2 frontend module boundaries](docs/refactoring/PHASE2.md) for the pag
 See [Phase 3 backend service and data boundaries](docs/refactoring/PHASE3.md) for the repositories, use cases, transaction ownership and verification.
 
 See [Phase 4 transactions and AI governance](docs/refactoring/PHASE4.md) for indexing, provider composition, retry rules and verification.
+
+See [Phase 5 hardening and operations](docs/refactoring/PHASE5.md) for production settings, administrator recovery and verification.

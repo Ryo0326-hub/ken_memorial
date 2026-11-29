@@ -13,6 +13,13 @@ for name in tuple(os.environ):
 # Explicit assignment (not setdefault) prevents a developer's real .env winning.
 os.environ.update(
     PYTHON_DOTENV_DISABLED="1",
+    APP_ENV="test",
+    ADMIN_PASSWORD_HASH="",
+    CORS_ALLOW_ORIGINS="http://localhost:5173,http://127.0.0.1:5173",
+    CORS_ALLOW_ORIGIN_REGEX="",
+    ADMIN_LOGIN_LIMIT="10",
+    SUBMISSION_LIMIT="20",
+    RATE_LIMIT_HMAC_SECRET="test-rate-limit-secret-for-synthetic-data",
     DATABASE_URL="sqlite+pysqlite:///:memory:",
     OPENAI_API_KEY="",
     OPENAI_CHAT_MODEL="phase0-fake-chat-model",
