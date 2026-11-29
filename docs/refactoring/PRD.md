@@ -1,6 +1,6 @@
 # Ken Memorial — Refactoring PRD
 
-**Status:** Draft for review; implementation has not started  
+**Status:** Phases 0–6 implemented locally. Integration and release verification remain open.
 **Prepared:** November 13, 2026 (America/Toronto)  
 **Product owner / engineer:** Ryo Kitano  
 **Repository baseline:** `8a619ae` — `Refine tribute wall filter on mobile`  
@@ -200,12 +200,14 @@ Do not postpone a confirmed production security issue merely to follow phase ord
 
 ## 12. Final acceptance checklist
 
+See [the Phase 6 handover](PHASE6.md) for the acceptance evidence and remaining gates.
+
 - [ ] All RF requirements have implementation evidence or an explicitly accepted deferral.
 - [ ] Existing correct UI/API/data behavior is preserved; intended bug fixes are called out separately.
-- [ ] Negative privacy, auth, cancellation, and transaction tests pass.
+- [x] Negative privacy, auth, cancellation, and transaction tests pass.
 - [ ] SQLite unit tests and PostgreSQL-specific checks both pass.
-- [ ] No direct persistence in routes; no page-specific networking in the app shell.
-- [ ] Documentation follows the agreed purposeful-comment policy.
+- [x] No direct persistence in routes; no page-specific networking in the app shell.
+- [x] Documentation follows the agreed purposeful-comment policy.
 - [ ] Clean-clone setup, CI, deployment assumptions, and rollback procedures are accurate.
 - [ ] Ryo can walk through submission → moderation → public display and consent → indexing → AI answer using the diagrams and code.
 

@@ -1,0 +1,19 @@
+@startuml
+title KenMemory implemented component boundaries
+skinparam componentStyle rectangle
+
+component "React and TypeScript\nShell, features, HTTP" as Frontend
+component "FastAPI routes\nAuth, validation, NDJSON" as Routes
+component "Application services\nPolicy and transactions" as Services
+component "SQLAlchemy repositories\nQueries, projection and locking" as Repos
+component "OpenAI SDK adapter" as Gateway
+database "PostgreSQL and pgvector" as Database
+cloud "OpenAI" as Provider
+
+Frontend --> Routes : HTTP
+Routes --> Services : Commands and reads
+Services --> Repos : Scoped persistence
+Repos --> Database : SQL
+Services --> Gateway : Injected protocol
+Gateway --> Provider : Moderation, embeddings, responses
+@enduml

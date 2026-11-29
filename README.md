@@ -5,12 +5,11 @@ Ken Memorial is a digital tribute wall and living memory archive focused on resp
 ## Repository Structure
 
 - `docs/PRD.md`: product requirements (v1 draft)
-- `docs/ARCHITECTURE.md`: proposed technical architecture
+- [Implemented architecture](docs/ARCHITECTURE.md)
 - `docs/MVP_BACKLOG.md`: implementation phases and milestones
 - [Refactoring PRD](docs/refactoring/PRD.md): source audit, proposed PlantUML architecture, coding guidelines, and phased cleanup requirements
 - `frontend/`: TypeScript memorial web app scaffold
 - `backend/`: Python FastAPI API scaffold
-- `infra/`: deployment and environment templates
 
 ## Current Public Experience
 
@@ -49,116 +48,47 @@ Ken Memorial is a digital tribute wall and living memory archive focused on resp
   - create, review, activate, and roll back versioned Ken Profiles
   - review AI answer feedback and reports
 
-## Quick Start (Scaffold)
+## Local development
 
-### Infrastructure (Postgres via Docker)
+Use CPython 3.14.6 and Node 22.20.0. The Python version file and frontend lockfile match the CI build.
 
-```bash
-docker compose up -d postgres
+### Docker Compose
+
+Run from the root of the checkout.
+
+```sh
+test -f .env || cp .env.example .env
+docker compose up --build -d
 ```
 
-### Infrastructure (Neon)
+Open the frontend at `http://127.0.0.1:5173` and the API at `http://127.0.0.1:8000`. The local stack binds published ports to loopback and uses the local PostgreSQL service when the root dotenv file leaves `DATABASE_URL` empty.
 
-Use your Neon organization and project:
+### Run the frontend and API directly
 
-- Org: `org-blue-boat-72105994`
-- Project: `holy-truth-29696808` (`ken-memorial`)
+Start a local PostgreSQL service with pgvector. Use the example development dotenv settings and set `DATABASE_URL` for that service. The process environment has precedence over the root dotenv file, followed by the backend dotenv file.
 
-1) Install and authenticate Neon CLI:
-
-```bash
-brew install neonctl
-neonctl auth
-```
-
-2) Get your Neon connection string:
-
-```bash
-neonctl connection-string --project-id holy-truth-29696808
-```
-
-3) Set up backend env file once:
-
-```bash
-cp backend/.env.example backend/.env
-# then paste your Neon connection string into backend/.env as DATABASE_URL
-```
-
-4) Run backend migrations and API against Neon:
-
-```bash
+```sh
 cd backend
+test -f .env || cp .env.example .env
 python -m venv .venv
-source .venv/bin/activate
+. .venv/bin/activate
 python -m pip install --no-deps -r requirements-runtime.lock
+python -m pip check
 alembic upgrade head
 uvicorn app.main:app --reload --no-access-log --ws none
 ```
 
-The currently configured deployment database is Supabase rather than the older Neon setup
-described above. Migration `0007_ai_memorial_chat` enables the PostgreSQL `vector` extension;
-confirm the deployment database role can create that extension before applying it.
+In another terminal, start the frontend from the repository root.
 
-### Full Local Stack
-
-```bash
-cp .env.example .env # first run only
-docker compose up --build -d
-```
-
-### Backend with Neon (One-time setup + one-command start)
-
-1) Create root env file for Docker Compose:
-
-```bash
-cp .env.example .env
-```
-
-2) Set your Neon connection string in `.env`:
-
-```dotenv
-DATABASE_URL=postgresql://<user>:<password>@<host>/<database>?sslmode=require&channel_binding=require
-```
-
-3) Start/restart backend (uses Neon automatically):
-
-```bash
-docker compose up -d --build backend
-```
-
-### Frontend
-
-```bash
+```sh
 cd frontend
 npm ci
 npm run dev
 ```
 
-Open: `http://localhost:5173`
+### Deployment
 
-For production frontend deployment (for example, Vercel), set:
-
-```dotenv
-VITE_API_BASE_URL=https://your-backend-domain
-```
-
-`frontend/vercel.json` contains the SPA fallback required for direct `/chat`, `/submit`,
-`/guidelines`, and admin-route refreshes.
-
-### Backend
-
-Use CPython 3.14.6. Copy `backend/.env.example` to `backend/.env` if you have yet to configure a local environment.
-
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install --no-deps -r requirements-runtime.lock
-alembic upgrade head
-uvicorn app.main:app --reload --no-access-log --ws none
-```
-
-Open API: `http://localhost:8000`
+Use the `frontend/` directory as the frontend build root. Its Vercel configuration contains the SPA fallback. Set public `VITE_API_BASE_URL` to the deployed API origin. Store backend settings on the server and verify the migration and credential cutover described in the [handover](docs/refactoring/PHASE6.md).
 
 ### Ask About Ken configuration
 
@@ -184,8 +114,7 @@ counterexample fields remain stored for compatibility but are excluded from gene
 index only approved, public, explicitly consented tributes through the admin memory controls.
 See `docs/CORE_PERSONA_OPERATIONS.md` for the Ken Profile workflow.
 
-For production, keep the OpenAI key and all backend AI settings on Render. Set only the public
-`VITE_API_BASE_URL` in Vercel. Use a new disclosure version when deploying this redesign:
+For production, keep the OpenAI key and AI settings on the API server. Enable the feature after reviewing the profile, consent and disclosure settings.
 
 ```dotenv
 AI_CHAT_ENABLED=true
@@ -215,3 +144,5 @@ See [Phase 3 backend service and data boundaries](docs/refactoring/PHASE3.md) fo
 See [Phase 4 transactions and AI governance](docs/refactoring/PHASE4.md) for indexing, provider composition, retry rules and verification.
 
 See [Phase 5 hardening and operations](docs/refactoring/PHASE5.md) for production settings, administrator recovery and verification.
+
+See [Phase 6 measurements and handover](docs/refactoring/PHASE6.md) for final regression evidence and release gates.

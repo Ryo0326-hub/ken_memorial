@@ -1,6 +1,6 @@
 # Coding and documentation guidelines
 
-**Status:** Proposed working standard for the refactor. Ryo selected purposeful documentation rather than comments on every executable line.
+**Status:** Working standard for KenMemory. Ryo selected purposeful documentation rather than comments on every executable line.
 
 ## Code ownership
 

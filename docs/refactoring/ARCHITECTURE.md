@@ -1,9 +1,11 @@
-# Ken Memorial — Current and proposed architecture
+# Ken Memorial — Refactoring design history
 
 **Baseline:** `8a619ae` • **Prepared:** November 13, 2026  
 **Notation:** PlantUML component and sequence diagrams, rendered with Kroki. Solid arrows in the component diagrams show calls/data access, not compile-time interface ownership. The target is proposed, not implemented.
 
-## 1. Current architecture
+For the maintained system and request walkthrough, see [implemented architecture](../ARCHITECTURE.md). This page records the baseline and design target.
+
+## 1. Baseline architecture
 
 ![Current application architecture](diagrams/current.svg)
 

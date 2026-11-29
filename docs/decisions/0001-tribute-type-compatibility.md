@@ -37,3 +37,11 @@ phase must represent the backend's actual DTOs without silently changing the UI.
 and projects current wall styles, preserving true memory-recollection types in
 canonical records. The wall continues rendering message cards for both types.
 See [Phase 1](../refactoring/PHASE1.md) for the verification and test contracts.
+
+## Phase 6 cleanup
+
+A source reachability check found that the legacy paper editor, paper renderer and
+detail dialog referenced each other without a live entry point. Their source was
+removed in its own commit. The existing wall view, wire types, decoration assets
+and persisted data remain available. Any new dedicated memory editor is a separate
+product change under the original decision.
