@@ -1,12 +1,43 @@
 """Tribute persistence, public projections and ordered queries."""
 
-from typing import Any
-
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.models.tribute import TributeModel
-from app.schemas.tribute import DisplayMode, TributeStatus, TributeType, Visibility
+from app.schemas.tribute import DisplayMode, PublicTribute, TributeStatus, TributeType, Visibility
+
+
+def _public_projection(*, include_images: bool) -> Select:
+    """Select response fields and compute the legacy image flag at the database."""
+    fields = (
+        TributeModel.id,
+        TributeModel.type,
+        TributeModel.title,
+        TributeModel.content,
+        TributeModel.display_mode,
+        TributeModel.relationship_to_ken,
+        TributeModel.year_tag,
+        TributeModel.occasion_date,
+        TributeModel.sticky_note_color,
+        TributeModel.pen_style,
+        TributeModel.paper_theme,
+        TributeModel.decorations,
+        TributeModel.public_display_name,
+        TributeModel.submitted_at,
+        TributeModel.is_featured,
+        TributeModel.created_at,
+        TributeModel.approved_at,
+    )
+    image = TributeModel.image_data_url
+    has_image = image.is_not(None)
+    if include_images:
+        fields += (image,)
+        # Detail and inline reads already treated an empty legacy string as absent.
+        has_image = has_image & (image != "")
+    return select(*fields, has_image.label("has_image")).where(
+        TributeModel.status == TributeStatus.approved,
+        TributeModel.visibility == Visibility.public,
+    )
 
 
 class TributeRepository:
@@ -32,15 +63,12 @@ class TributeRepository:
         page: int = 1,
         page_size: int = 20,
         include_images: bool = True,
-    ) -> list[TributeModel | dict[str, Any]]:
+    ) -> list[PublicTribute]:
         """Select only approved/public records with stable filters and bounded pages."""
         page = max(1, page)
         page_size = min(max(1, page_size), 100)
 
-        filters = [
-            TributeModel.status == TributeStatus.approved,
-            TributeModel.visibility == Visibility.public,
-        ]
+        filters = []
 
         if tribute_type:
             filters.append(TributeModel.type == tribute_type)
@@ -52,46 +80,14 @@ class TributeRepository:
         if featured_only:
             filters.append(TributeModel.is_featured.is_(True))
 
-        if include_images:
-            query: Select[tuple[TributeModel]] = select(TributeModel).where(*filters)
-            query = query.order_by(TributeModel.is_featured.desc(), TributeModel.created_at.desc())
-            query = query.offset((page - 1) * page_size).limit(page_size)
-            return list(self._db.scalars(query).all())
-
-        query = select(
-            TributeModel.id,
-            TributeModel.type,
-            TributeModel.title,
-            TributeModel.content,
-            TributeModel.display_mode,
-            TributeModel.submitted_name,
-            TributeModel.relationship_to_ken,
-            TributeModel.year_tag,
-            TributeModel.occasion_date,
-            TributeModel.sticky_note_color,
-            TributeModel.pen_style,
-            TributeModel.paper_theme,
-            TributeModel.decorations,
-            TributeModel.public_display_name,
-            TributeModel.status,
-            TributeModel.visibility,
-            TributeModel.moderation_notes,
-            TributeModel.submitted_at,
-            TributeModel.is_featured,
-            TributeModel.created_at,
-            TributeModel.updated_at,
-            TributeModel.approved_at,
-            TributeModel.image_data_url.is_not(None).label("has_image"),
-        ).where(*filters)
-        query = query.order_by(TributeModel.is_featured.desc(), TributeModel.created_at.desc())
-        query = query.offset((page - 1) * page_size).limit(page_size)
-        rows = self._db.execute(query).mappings().all()
-        tributes: list[dict[str, Any]] = []
-        for row in rows:
-            tribute = dict(row)
-            tribute["image_data_url"] = None
-            tributes.append(tribute)
-        return tributes
+        query = (
+            _public_projection(include_images=include_images)
+            .where(*filters)
+            .order_by(TributeModel.is_featured.desc(), TributeModel.created_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        return [PublicTribute.model_validate(row) for row in self._db.execute(query).mappings()]
 
     def list_tributes_by_status(
         self,
@@ -118,14 +114,11 @@ class TributeRepository:
             query = query.with_for_update().execution_options(populate_existing=True)
         return self._db.scalars(query).first()
 
-    def get_public_by_id(self, tribute_id: str) -> TributeModel | None:
-        """Find a currently approved and public tribute."""
-        query: Select[tuple[TributeModel]] = select(TributeModel).where(
-            TributeModel.id == tribute_id,
-            TributeModel.status == TributeStatus.approved,
-            TributeModel.visibility == Visibility.public,
-        )
-        return self._db.scalars(query).first()
+    def get_public_by_id(self, tribute_id: str) -> PublicTribute | None:
+        """Read the same public projection for a currently visible tribute."""
+        query = _public_projection(include_images=True).where(TributeModel.id == tribute_id)
+        row = self._db.execute(query).mappings().first()
+        return PublicTribute.model_validate(row) if row is not None else None
 
     def get_public_image_url(self, tribute_id: str) -> str | None:
         """Read only the image column for a visible tribute."""

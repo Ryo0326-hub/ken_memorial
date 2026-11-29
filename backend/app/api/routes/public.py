@@ -26,7 +26,7 @@ def get_tributes(
             tribute_type = TributeType(normalize_tribute_type(type))
         except ValueError as exc:
             raise HTTPException(status_code=422, detail="Unknown tribute type") from exc
-    records = list_public_tributes(
+    return list_public_tributes(
         db,
         tribute_type,
         year,
@@ -36,7 +36,6 @@ def get_tributes(
         page_size,
         include_images,
     )
-    return [PublicTribute.model_validate(record) for record in records]
 
 
 @router.get("/tributes/{tribute_id}/image", response_class=Response)
@@ -58,4 +57,4 @@ def get_tribute_detail(tribute_id: str, db: DatabaseSession) -> PublicTribute:
     tribute = get_public_by_id(db, tribute_id)
     if not tribute:
         raise HTTPException(status_code=404, detail="Tribute not found")
-    return PublicTribute.model_validate(tribute)
+    return tribute

@@ -4,6 +4,7 @@ import base64
 from datetime import date
 
 import pytest
+from sqlalchemy import event
 
 from app.models.tribute import TributeModel
 from app.security import create_access_token
@@ -150,3 +151,36 @@ def test_submission_receipt_is_distinct_from_public_wall_json(api_client, prefix
     for field in ("moderation_notes", "ai_redacted_content", "ai_index_error"):
         assert receipt[field] is None
     assert api_client.get(f"{prefix}/tributes/{receipt['id']}").status_code == 404
+
+
+@pytest.mark.parametrize("suffix", ["?include_images=false", "", "/{id}"])
+def test_public_reads_select_only_public_response_fields(api_client, db_session, tribute_factory, suffix):
+    tribute = tribute_factory(image_data_url="data:image/png;base64,eA==")
+    fields = []
+
+    def capture_columns(_connection, cursor, _statement, _parameters, _context, _many):
+        if cursor.description:
+            fields.append({column[0] for column in cursor.description})
+
+    engine = db_session.get_bind()
+    event.listen(engine, "after_cursor_execute", capture_columns)
+    try:
+        response = api_client.get("/api/tributes" + suffix.format(id=tribute.id))
+    finally:
+        event.remove(engine, "after_cursor_execute", capture_columns)
+    assert response.status_code == 200
+    expected = PUBLIC_FIELDS - {"is_anonymous", "public_author_label"}
+    if suffix == "?include_images=false":
+        expected -= {"image_data_url"}
+    assert fields == [expected]
+
+
+@pytest.mark.parametrize("image", ["", None, "data:image/png;base64,eA=="])
+def test_public_has_image_preserves_legacy_null_and_empty_behavior(api_client, tribute_factory, image):
+    tribute = tribute_factory(image_data_url=image)
+    light = api_client.get("/api/tributes?include_images=false").json()[0]
+    inline = api_client.get("/api/tributes").json()[0]
+    detail = api_client.get(f"/api/tributes/{tribute.id}").json()
+    assert light["image_data_url"] is None and light["has_image"] == (image is not None)
+    for response in (inline, detail):
+        assert response["image_data_url"] == image and response["has_image"] == bool(image)

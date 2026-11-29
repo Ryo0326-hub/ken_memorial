@@ -1,7 +1,6 @@
 """Tribute business rules and transaction boundaries."""
 
 from datetime import datetime, timezone
-from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -12,6 +11,7 @@ from app.repositories.tributes import TributeRepository
 from app.schemas.admin import AdminTributePatch
 from app.schemas.tribute import (
     DisplayMode,
+    PublicTribute,
     SubmissionCreate,
     TributeStatus,
     TributeType,
@@ -76,8 +76,8 @@ def list_public_tributes(
     page: int = 1,
     page_size: int = 20,
     include_images: bool = True,
-) -> list[TributeModel | dict[str, Any]]:
-    """Read the public wall; the API applies the explicit public response schema."""
+) -> list[PublicTribute]:
+    """Read approved public records using the selected image mode."""
     return TributeRepository(db).list_public_tributes(
         tribute_type, year_tag, anonymous, featured_only, page, page_size, include_images
     )
@@ -95,7 +95,7 @@ def get_by_id(db: Session, tribute_id: str) -> TributeModel | None:
     return TributeRepository(db).get_by_id(tribute_id)
 
 
-def get_public_by_id(db: Session, tribute_id: str) -> TributeModel | None:
+def get_public_by_id(db: Session, tribute_id: str) -> PublicTribute | None:
     """Read a record only when currently approved and public."""
     return TributeRepository(db).get_public_by_id(tribute_id)
 
