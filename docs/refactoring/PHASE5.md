@@ -24,7 +24,7 @@ The browser login and bearer-token response stay the same. Production verifies t
 
 1. Prepare the new secret values and confirm the administrator can retrieve the intended password. Keep the original password available in the password manager during the cutover.
 2. Rehearse the settings on a private preview with a disposable database. Apply migration `0010` and verify sign-in, a protected read and a public submission. Verify client addresses at the trusted ingress before relying on the production network allowances.
-3. For the production release, use the [Phase 4 migration and cutover sequence](PHASE4.md#verification-and-rollout) and start Uvicorn with `--no-access-log` as the supplied image does.
+3. For the production release, use the [Phase 4 migration and cutover sequence](PHASE4.md#verification-and-rollout) and start Uvicorn with `--no-access-log --ws none` as the supplied image does.
 4. If access fails, inspect the startup error for the failing setting name. Generate a fresh hash from the intended password and update the backend's `ADMIN_PASSWORD_HASH`; restart, then sign in once the login window allows it. Keep the configuration in production mode during recovery. Store only the hash in the Phase 5 production configuration after validating sign-in.
 
 Uvicorn's trusted proxy settings determine the address available to the API. Set `FORWARDED_ALLOW_IPS` to the actual ingress addresses or networks if your deployment needs forwarded addresses. A shared proxy address means clients share the corresponding allowances. The application uses the ASGI client address supplied by the server.
@@ -38,7 +38,7 @@ Uvicorn's trusted proxy settings determine the address available to the API. Set
 
 ## Logs and builds
 
-The request logger emits JSON with a generated request ID, method, route template, status, duration and safe error code. The response exposes the ID as `X-Request-ID`. Streaming keeps its existing delivery format. Unhandled failures receive a generic message and a correlating request record. The logging scope is the API process; ingress and hosting logs have their own settings.
+The API request logger emits JSON with a generated request ID, method, route template, status, duration and safe error code. The response exposes the ID as `X-Request-ID`. Streaming keeps its existing delivery format and reports terminal errors as `stream_failed`. Unhandled failures receive a generic message and a correlating request record. Ingress, hosting logs and CORS preflights have their own handling.
 
 Backend Docker and CI use CPython 3.14.6 and exact runtime dependency pins. The test lock references the runtime lock and adds the test tools. The frontend uses Node 22.20.0 and `npm ci`. CI runs the locked backend and frontend suites, builds both images, and runs the [dedicated disposable PostgreSQL gate](PHASE0.md#run-the-explicit-postgresql-gate).
 

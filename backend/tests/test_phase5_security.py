@@ -83,6 +83,9 @@ def test_production_hash_login_rehearsal(production_env, api_client, monkeypatch
 
 @pytest.mark.parametrize(("name", "value"), [
     ("ADMIN_EMAIL", "admin@kenmemorial.local"),
+    ("ADMIN_EMAIL", "admin@@example.test"),
+    ("ADMIN_EMAIL", "admin@"),
+    ("ADMIN_EMAIL", "@example.test"),
     ("ADMIN_JWT_SECRET", "change-this-admin-jwt-secret"),
     ("ADMIN_PASSWORD_HASH", ""),
     ("ADMIN_PASSWORD_HASH", "malformed-hash"),
@@ -119,3 +122,17 @@ def test_login_allowance_resets_after_its_window(api_client, db_session, monkeyp
     event.created_at = datetime.now(timezone.utc) - timedelta(minutes=16)
     db_session.commit()
     assert api_client.post("/api/v1/admin/login", json=LOGIN).status_code == 200
+
+
+@pytest.mark.parametrize("slot", ["ADMIN_JWT_SECRET", "RATE_LIMIT_HMAC_SECRET", "AI_SAFETY_HMAC_SECRET"])
+def test_production_rejects_bundled_development_key_in_every_slot(production_env, slot):
+    from app.config import ConfigurationError, LOCAL_RATE_SECRET, Settings
+
+    env = production_env | {
+        "AI_CHAT_ENABLED": "true",
+        "AI_SAFETY_HMAC_SECRET": "synthetic-ai-key-18b038030c9715d450cf",
+        "OPENAI_API_KEY": "synthetic-provider-key",
+        slot: LOCAL_RATE_SECRET,
+    }
+    with pytest.raises(ConfigurationError, match=slot):
+        Settings.from_environment(env)

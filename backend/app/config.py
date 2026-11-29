@@ -19,6 +19,7 @@ LOCAL_DATABASE = "postgresql+psycopg://postgres:postgres@localhost:5432/ken_memo
 LOCAL_ADMIN = "admin@kenmemorial.local"
 LOCAL_SIGNING_SECRET = "change-this-admin-jwt-secret"
 LOCAL_RATE_SECRET = "kenmemory-development-rate-limits"
+_LOCAL_SECRETS = frozenset({LOCAL_SIGNING_SECRET, LOCAL_RATE_SECRET})
 _PLACEHOLDER_SECRETS = (
     "change-", "replace-", "example-", "your-", "placeholder", "test-", "development-",
 )
@@ -58,7 +59,12 @@ def _threshold(env: Mapping[str, str]) -> float:
 
 
 def _production_secret(name: str, value: str) -> None:
-    if len(value.encode("utf-8")) < 32 or value.lower().startswith(_PLACEHOLDER_SECRETS):
+    normalized = value.strip().lower()
+    if (
+        len(normalized.encode("utf-8")) < 32
+        or normalized in _LOCAL_SECRETS
+        or normalized.startswith(_PLACEHOLDER_SECRETS)
+    ):
         raise ConfigurationError(f"Configuration error: {name} needs a dedicated random secret of at least 32 bytes")
 
 
@@ -120,7 +126,11 @@ class Settings:
         if password_hash and not is_password_hash(password_hash):
             raise ConfigurationError("Configuration error: ADMIN_PASSWORD_HASH has an invalid format")
         if production:
-            if "@" not in admin_email or any(char.isspace() for char in admin_email) or admin_email.lower() == LOCAL_ADMIN:
+            local_part, _, domain = admin_email.partition("@")
+            if (
+                not local_part or not domain or "@" in domain
+                or any(char.isspace() for char in admin_email) or admin_email.lower() == LOCAL_ADMIN
+            ):
                 raise ConfigurationError("Configuration error: ADMIN_EMAIL needs a production administrator email")
             _production_secret("ADMIN_JWT_SECRET", signing_secret)
             _production_secret("RATE_LIMIT_HMAC_SECRET", rate_secret)

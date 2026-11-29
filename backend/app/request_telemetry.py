@@ -43,6 +43,11 @@ def _error_code(status: int | None) -> str | None:
     return _ERROR_CODES.get(status, "server_error" if status >= 500 else "client_error")
 
 
+def note_stream_failure(scope: Scope) -> None:
+    """Record a failed streaming outcome without storing its error details."""
+    scope.setdefault("state", {})["stream_failed"] = True
+
+
 def _route_template(scope: Scope) -> str:
     template = getattr(scope.get("route"), "path", None)
     if not template:
@@ -100,6 +105,11 @@ class RequestTelemetryMiddleware:
             await response(scope, receive, observe)
         finally:
             method = scope.get("method")
+            error_code = _error_code(status)
+            if failed:
+                error_code = "internal_error"
+            elif scope["state"].get("stream_failed"):
+                error_code = "stream_failed"
             record = {
                 "event": "http_request",
                 "request_id": request_id,
@@ -107,6 +117,6 @@ class RequestTelemetryMiddleware:
                 "route": _route_template(scope),
                 "status": status,
                 "duration_ms": round((perf_counter_ns() - started_at) / 1_000_000, 2),
-                "error_code": "internal_error" if failed else _error_code(status),
+                "error_code": error_code,
             }
             logger.info(json.dumps(record, separators=(",", ":")))

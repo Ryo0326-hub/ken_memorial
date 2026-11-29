@@ -5,6 +5,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.dependencies import AiGatewayFactory, DatabaseSession, StreamSessionFactory
 from app.api.streaming import chat_stream_events
+from app.request_telemetry import note_stream_failure
 from app.schemas.chat import ChatConfig, ChatMessageRequest, ChatMessageResponse, FeedbackCreate
 from app.services.ai import chat_workflow, feedback
 
@@ -35,7 +36,10 @@ def post_chat_message_stream(
         db, payload, request.client.host if request.client else "unknown"
     )
     return StreamingResponse(
-        chat_stream_events(lambda: chat_workflow.complete_stream_reply(prepared, session_factory, gateway)),
+        chat_stream_events(
+            lambda: chat_workflow.complete_stream_reply(prepared, session_factory, gateway),
+            on_error=lambda: note_stream_failure(request.scope),
+        ),
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )

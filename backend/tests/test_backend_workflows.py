@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.api.dependencies import get_ai_gateway_factory, get_stream_session_factory
 from app.main import app
 from app.config import settings
+from app.request_telemetry import logger as request_logger
 from app.models.ai import ChatFeedbackModel, ChatGenerationModel, MemoryChunkModel
 from app.schemas.chat import GroundingMode, ModelChatOutput
 from app.services.ai import chat_workflow, rate_limit
@@ -170,7 +171,10 @@ def test_embedding_failure_revokes_old_chunks_and_hides_provider_detail(
 
 
 @pytest.mark.parametrize("prefix", PREFIXES)
-def test_chat_stream_and_feedback_use_the_same_contract(api_client, db_session, admin_headers, ready_chat, prefix):
+def test_chat_stream_and_feedback_use_the_same_contract(
+    api_client, db_session, admin_headers, ready_chat, prefix, caplog, monkeypatch,
+):
+    monkeypatch.setattr(request_logger, "handlers", [caplog.handler])
     persona = make_profile(api_client, prefix, admin_headers, "Synthetic profile evidence")
     api_client.post(f"{prefix}/admin/ai/personas/{persona['id']}/activate", headers=admin_headers)
     config = api_client.get(f"{prefix}/ai-chat/config").json()
@@ -206,6 +210,10 @@ def test_chat_stream_and_feedback_use_the_same_contract(api_client, db_session, 
     assert failed.status_code == 200 and error_events[-1]["type"] == "error"
     assert all(event["type"] not in {"delta", "final"} for event in error_events)
     assert "Synthetic internal provider detail" not in failed.text
+    failed_record = json.loads(caplog.records[-1].message)
+    assert failed_record["request_id"] == failed.headers["x-request-id"]
+    assert failed_record["status"] == 200 and failed_record["error_code"] == "stream_failed"
+    assert "Synthetic internal provider detail" not in caplog.text
     limited = api_client.post(f"{prefix}/ai-chat/messages/stream", json=payload)
     assert limited.status_code == 429
     assert db_session.scalar(select(func.count(ChatGenerationModel.request_id))) == 2

@@ -92,7 +92,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --no-deps -r requirements-runtime.lock
 alembic upgrade head
-uvicorn app.main:app --reload --no-access-log
+uvicorn app.main:app --reload --no-access-log --ws none
 ```
 
 The currently configured deployment database is Supabase rather than the older Neon setup
@@ -155,7 +155,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --no-deps -r requirements-runtime.lock
 alembic upgrade head
-uvicorn app.main:app --reload --no-access-log
+uvicorn app.main:app --reload --no-access-log --ws none
 ```
 
 Open API: `http://localhost:8000`
