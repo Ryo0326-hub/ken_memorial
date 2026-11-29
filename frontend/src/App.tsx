@@ -1,13 +1,40 @@
+import { lazy, Suspense } from "react";
 import { useNavigation } from "@/app/navigation";
 import { SiteLayout } from "@/components/SiteLayout";
 import { useAdminSession } from "@/features/admin/useAdminSession";
-import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
 import { AdminLoginPage } from "@/pages/AdminLoginPage";
 import { GuidelinesPage } from "@/pages/GuidelinesPage";
 import { HomePage } from "@/pages/HomePage";
-import { KenChatPage } from "@/pages/KenChatPage";
 import { NotFound } from "@/pages/NotFound";
 import { SubmitPage } from "@/pages/SubmitPage";
+
+// Load secondary features only when their route is opened.
+const AdminDashboardPage = lazy(() =>
+  import("@/pages/AdminDashboardPage").then(
+    (page) => ({ default: page.AdminDashboardPage }),
+    unavailableRoute,
+  ),
+);
+const KenChatPage = lazy(() =>
+  import("@/pages/KenChatPage").then(
+    (page) => ({ default: page.KenChatPage }),
+    unavailableRoute,
+  ),
+);
+
+function unavailableRoute() {
+  return { default: PageUnavailable };
+}
+
+/** A fresh page load can recover when a deployment retired an older asset. */
+function PageUnavailable() {
+  return (
+    <div className="status">
+      <p role="alert">This page couldn’t load.</p>
+      <button type="button" onClick={() => window.location.reload()}>Reload page</button>
+    </div>
+  );
+}
 
 /** The application shell composes routes and the active admin session. */
 export function App() {
@@ -29,5 +56,11 @@ export function App() {
     }
   }
 
-  return <SiteLayout path={path} navigate={navigate}>{renderPage()}</SiteLayout>;
+  return (
+    <SiteLayout path={path} navigate={navigate}>
+      <Suspense fallback={<p className="status" role="status">Loading page…</p>}>
+        {renderPage()}
+      </Suspense>
+    </SiteLayout>
+  );
 }
