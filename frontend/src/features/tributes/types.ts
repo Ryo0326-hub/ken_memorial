@@ -111,14 +111,3 @@ export const PAPER_THEMES: Array<{ value: PaperTheme; label: string; description
   { value: "eucalyptus_frame", label: "Eucalyptus", description: "A soft green botanical frame" },
   { value: "lavender_edge", label: "Lavender", description: "Lavender sprigs along one edge" }
 ];
-
-export const STICKER_ASSETS: Array<{ value: StickerAsset; label: string }> = [
-  { value: "daisy", label: "Daisy" },
-  { value: "forget_me_not", label: "Forget-me-not" },
-  { value: "lavender_sprig", label: "Lavender sprig" },
-  { value: "fern", label: "Fern" },
-  { value: "butterfly", label: "Butterfly" },
-  { value: "white_dove", label: "White dove" },
-  { value: "small_heart", label: "Small heart" },
-  { value: "warm_star", label: "Warm star" }
-];
