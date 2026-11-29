@@ -44,7 +44,7 @@ The public entry loads **7,862 fewer gzip JS bytes (11.7%)**. Opening chat loads
 | Tribute detail | 66,407 | 1 | 34 → 19 | 5.501 → 5.667 | 7.726 → 7.128 |
 | Image | 49,363 | 1 | 1 → 1 | 4.792 → 4.751 | 5.803 → 6.739 |
 
-Every response body matched byte for byte across the six runs. Public list and detail queries now select the public DTO fields. They exclude private contributor and moderation values at the query boundary. The image-light path retained its smaller payload. Loopback timings varied and the light wall was slower in this run. The demonstrated backend gain is a narrower query result and a stronger data boundary. RF-13 is partially verified. The PostgreSQL staging comparison below remains open.
+Every response body matched byte for byte across the six runs. Public list and detail queries now select the public DTO fields. They exclude private contributor and moderation values at the query boundary. The image-light path retained its smaller payload. Loopback timings varied and the light wall was slower in this run.
 
 ## PostgreSQL staging comparison
 
@@ -57,7 +57,14 @@ TEST_DATABASE_URL=postgresql+psycopg://ken_test:ken_test@127.0.0.1:55432/ken_mem
   python -m tests.benchmark_refactor --dist ../frontend/dist --postgres
 ```
 
-Alternate the two checkouts for three runs each. Save their four route body hashes, query counts, result widths, p50 and p95. Confirm equal body hashes and one query per endpoint in both revisions. Compare the timings before accepting a release latency claim. The staging comparison remains an open release check.
+The GitHub Actions rehearsal alternated the two checkouts for three runs each on PostgreSQL 16 with pgvector. All four route body hashes matched across the six runs. Each endpoint ran one query. The recorded median per-run timings were slightly higher in Phase 6 on this fixture. [CI run and raw benchmark data](https://github.com/Ryo0326-hub/ken_memorial/actions/runs/46296321863)
+
+| Request | Body bytes | Result columns before → after | p50 ms before → after | p95 ms before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Wall, image-light | 5,725 | 23 → 18 | 3.617 → 3.655 | 3.952 → 4.046 |
+| Wall, inline images | 334,925 | 34 → 19 | 5.213 → 5.362 | 5.535 → 5.724 |
+| Tribute detail | 66,410 | 34 → 19 | 3.233 → 3.418 | 3.533 → 3.696 |
+| Image | 49,363 | 1 → 1 | 2.820 → 2.865 | 2.985 → 3.037 |
 
 ## Verification and release
 
@@ -67,10 +74,11 @@ Alternate the two checkouts for three runs each. Save their four route body hash
 | Frontend | 84 passed, including route download failure recovery |
 | Clean install and builds | Locked frontend install, production build and browser fixture build pass |
 | HTTP contract | Generated OpenAPI matches the earlier baseline exactly |
-| PostgreSQL | Eight tests collect. Local Docker socket access remains denied. Native PostgreSQL shared-memory initialization was denied during Phase 5. |
-| Chromium | Local preview starts. The four desktop/mobile cases stop before page execution when Chromium's Mach port registration is denied. |
-| Docker images and deployment preview | CI and deployed verification remain open |
+| PostgreSQL | All eight validation tests and the benchmark passed on a disposable CI database |
+| Chromium | All four desktop and mobile cases passed on the Ubuntu 24.04 CI runner |
+| Docker images | Backend and frontend builds and smoke checks passed in CI |
+| Deployment preview | Vercel built the release branch successfully and served the preview entry page |
 
-The backend needs migration `0010_ai_index_revision` and the [Phase 5 production secrets](PHASE5.md#configuration-and-admin-sign-in). Before releasing, run the disposable PostgreSQL suite, PostgreSQL staging comparison, browser checks and image jobs. Rehearse admin sign-in with the intended hash and confirm both direct routes load from the frontend deployment root. The repository includes Vercel SPA routing and a Docker image. Deployment account settings and the live database revision remain unverified.
+The Render service builds from `backend/` and uses the Docker command to apply migration `0010_ai_index_revision` before startup. Production rollout requires `ADMIN_PASSWORD_HASH` and `RATE_LIMIT_HMAC_SECRET` in Render. Use the [Phase 5 production configuration](PHASE5.md#configuration-and-admin-sign-in), verify the live database migration and admin sign-in, and check the frontend direct routes after rollout.
 
 The cleanup, SQL projection and route splitting are separate commits. Each can be reverted independently. Keep the Phase 4 migration and Phase 5 credential recovery instructions with any earlier compatible application release. Follow the [disposable test runbook](PHASE0.md#run-the-explicit-postgresql-gate) and [Phase 5 rollout](PHASE5.md#rollout-and-recovery) for the remaining validations.
