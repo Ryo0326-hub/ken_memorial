@@ -1,0 +1,48 @@
+@startuml
+skinparam componentStyle rectangle
+skinparam shadowing false
+top to bottom direction
+component "FastAPI routes\nHTTP validation, auth, DTO serialization" as Routes
+component "API dependencies and errors\nrequest sessions / stream factory" as Wiring
+package "Application services" {
+  component "Tributes / moderation" as TributeService
+  component "Chat workflow / checked generation" as ChatService
+  component "AI governance / profile / feedback" as Governance
+  component "Memory indexing / rate policy" as AIService
+}
+package "Data access layer (no commits)" {
+  component "TributeRepository" as TributeRepo
+  component "PersonaRepository" as PersonaRepo
+  component "ChatRepository" as ChatRepo
+  component "MemoryRepository / RateLimitRepository" as AIRepo
+}
+component "Existing ORM models" as ORM
+database "PostgreSQL + pgvector\nSQLite disposable tests" as DB
+component "Existing OpenAI gateway" as Gateway
+Routes --> Wiring
+Routes --> TributeService
+Routes --> ChatService
+Routes --> Governance
+TributeService --> TributeRepo
+TributeService --> AIService : sync
+Governance --> PersonaRepo
+Governance --> ChatRepo
+Governance --> AIService
+ChatService --> PersonaRepo
+ChatService --> ChatRepo
+ChatService --> AIService
+AIService --> TributeRepo
+AIService --> AIRepo
+ChatService --> Gateway
+AIService --> Gateway
+TributeRepo --> ORM
+PersonaRepo --> ORM
+ChatRepo --> ORM
+AIRepo --> ORM
+ORM --> DB
+note bottom of Wiring
+  Services own existing commit/rollback boundaries.
+  Repositories use the caller's session.
+  Atomic indexing and concurrency are Phase 4.
+end note
+@enduml

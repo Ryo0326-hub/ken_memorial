@@ -6,23 +6,36 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "build:baseline": "vite build --config vite.browser.config.ts",
+    "preview:baseline": "vite preview --config vite.browser.config.ts --host 127.0.0.1 --port 4173 --strictPort"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.4",
     "@vercel/speed-insights": "^2.0.0",
     "class-variance-authority": "^0.7.1",
-    "framer-motion": "^12.36.0",
     "lucide-react": "^0.542.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.0",
+    "@testing-library/user-event": "14.6.1",
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.7",
     "@types/react-dom": "^18.3.3",
-    "@vitejs/plugin-react": "^4.3.2",
+    "@vitejs/plugin-react": "6.3.0",
+    "jsdom": "26.1.0",
     "typescript": "^5.6.2",
-    "vite": "^5.4.7"
+    "vite": "8.3.8",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

@@ -1,3 +1,5 @@
+"""Generate checked, grounded answers and commit non-transcript provenance."""
+
 from __future__ import annotations
 
 from uuid import uuid4
@@ -6,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.ai import ChatGenerationModel, PersonaProfileModel
+from app.repositories.chat import ChatRepository
+from app.repositories.memories import RetrievedMemory
 from app.schemas.chat import (
     ChatMessageRequest,
     ChatMessageResponse,
@@ -13,8 +17,8 @@ from app.schemas.chat import (
     ModelChatOutput,
     SourceCard,
 )
-from app.services.ai.memory import RetrievedMemory, retrieve_memories
-from app.services.ai.openai_gateway import OpenAIGateway
+from app.services.ai.memory import retrieve_memories
+from app.services.ai.gateway import ChatGatewayFactory
 from app.services.ai.prompt import build_ken_guide_instructions, build_ken_profile_evidence
 from app.services.ai.safety import (
     contains_first_person_ken_narration,
@@ -56,7 +60,7 @@ def _record_generation(
     persona: PersonaProfileModel,
     grounding_mode: GroundingMode,
 ) -> None:
-    db.add(
+    ChatRepository(db).stage_generation(
         ChatGenerationModel(
             request_id=request_id,
             source_tribute_ids=source_ids,
@@ -95,15 +99,16 @@ def create_chat_response(
     payload: ChatMessageRequest,
     persona: PersonaProfileModel,
     safety_identifier: str,
-    gateway: OpenAIGateway | None = None,
+    gateway_factory: ChatGatewayFactory,
 ) -> ChatMessageResponse:
+    """Return an answer only after all existing output and source checks complete."""
     fixed_safety = deterministic_safety_response(payload.message)
     if fixed_safety:
         return _fixed_response(db, persona, fixed_safety, GroundingMode.safety)
     if is_impersonation_request(payload.message):
         return _fixed_response(db, persona, IMPERSONATION_BOUNDARY, GroundingMode.safety)
 
-    gateway = gateway or OpenAIGateway()
+    gateway = gateway_factory()
     moderation_text = "\n".join(
         [item.content for item in payload.history] + [payload.message]
     )

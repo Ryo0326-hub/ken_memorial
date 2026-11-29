@@ -1,0 +1,53 @@
+@startuml
+title Ken Memorial — Proposed modular architecture
+top to bottom direction
+skinparam backgroundColor #FAFBFD
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam defaultFontName SansSerif
+skinparam ArrowColor #64748B
+skinparam packageBorderColor #94A3B8
+skinparam componentBackgroundColor #FFFFFF
+skinparam componentBorderColor #64748B
+
+actor "Visitor / admin" as user
+package "Frontend — one React application" #EFF6FF {
+  component "App shell + pages\nNavigation and composition" as shell
+  component "Tribute feature\nUI + hooks + DTOs" as tributeui
+  component "Admin feature\nUI + hooks + session" as adminui
+  component "Chat feature\nUI + hook + stream decoder" as chatui
+  component "Feature API modules\nShared HTTP transport + errors" as api
+  component "Browser storage adapter\nVersioned, failure tolerant" as storage
+  shell --> tributeui
+  shell --> adminui
+  shell --> chatui
+  tributeui --> api
+  adminui --> api
+  chatui --> api
+  adminui --> storage
+  chatui --> storage
+}
+user --> shell
+package "Backend — one FastAPI application" #F0FDF4 {
+  component "API routes + schemas\nAuthorization and HTTP mapping" as routes
+  component "Application services\nTributes / moderation / AI governance\nChat / profile / feedback / rate limits\nPolicy + transaction ownership" as services
+  component "Repositories\nNamed queries + persistence\nNo independent commits" as repos
+  component "Provider gateway\nSDK and provider errors" as gateway
+  component "Composition + infrastructure\nSettings / sessions / safe logs" as infra
+  routes --> services : typed commands and results
+  services --> repos : injected contracts
+  services --> gateway : injected contract
+  infra ..> routes : wiring
+  infra ..> services : dependencies
+  infra ..> repos : sessions
+}
+api --> routes : HTTP JSON / checked NDJSON
+database "PostgreSQL + pgvector\nExisting data preserved\nAlembic migrations" as db
+cloud "OpenAI APIs" as provider
+repos --> db
+gateway --> provider
+legend bottom
+  Proposed target. Internal modules, not separately deployed microservices.
+  Routes do not access persistence directly. Services own transaction boundaries.
+endlegend
+@enduml

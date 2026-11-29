@@ -3,9 +3,14 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.errors import register_service_error_handlers
 from app.api.routes import admin, admin_ai, admin_auth, chat, public, submissions
+from app.request_telemetry import RequestTelemetryMiddleware, configure_request_logging
 
 app = FastAPI(title="Ken Memorial API", version="0.1.0")
+register_service_error_handlers(app)
+configure_request_logging()
+app.add_middleware(RequestTelemetryMiddleware)
 
 
 def _allowed_origins() -> list[str]:
@@ -26,6 +31,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
 
 app.include_router(public.router, prefix="/api/v1")

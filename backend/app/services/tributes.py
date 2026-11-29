@@ -1,16 +1,17 @@
-import base64
-import binascii
-from datetime import datetime, timezone
-from typing import Any
+"""Tribute business rules and transaction boundaries."""
 
-from sqlalchemy import Select, select
+from datetime import datetime, timezone
+
 from sqlalchemy.orm import Session
 
-from app.models.tribute import TributeModel
 from app.config import settings
+from app.media import decode_image_data_url
+from app.models.tribute import TributeModel
+from app.repositories.tributes import TributeRepository
 from app.schemas.admin import AdminTributePatch
 from app.schemas.tribute import (
     DisplayMode,
+    PublicTribute,
     SubmissionCreate,
     TributeStatus,
     TributeType,
@@ -19,9 +20,13 @@ from app.schemas.tribute import (
     AIUseStatus,
     PaperTheme,
 )
+from app.services.errors import BadRequestError, ConflictError
 
 
 def create_submission(db: Session, payload: SubmissionCreate) -> TributeModel:
+    """Create a pending submission and commit its existing consent metadata."""
+    if payload.display_mode == DisplayMode.named and not (payload.submitted_name or "").strip():
+        raise BadRequestError("submitted_name is required for named submissions")
     if payload.display_mode == DisplayMode.anonymous:
         display_name = "Anonymous"
     else:
@@ -55,9 +60,10 @@ def create_submission(db: Session, payload: SubmissionCreate) -> TributeModel:
         ai_use_status=(AIUseStatus.pending_review if payload.ai_consent else AIUseStatus.excluded),
     )
 
-    db.add(tribute)
+    repository = TributeRepository(db)
+    repository.stage(tribute)
     db.commit()
-    db.refresh(tribute)
+    repository.refresh(tribute)
     return tribute
 
 
@@ -70,151 +76,49 @@ def list_public_tributes(
     page: int = 1,
     page_size: int = 20,
     include_images: bool = True,
-) -> list[TributeModel | dict[str, Any]]:
-    page = max(1, page)
-    page_size = min(max(1, page_size), 100)
-
-    filters = [
-        TributeModel.status == TributeStatus.approved,
-        TributeModel.visibility == Visibility.public,
-    ]
-
-    if tribute_type:
-        filters.append(TributeModel.type == tribute_type)
-    if year_tag:
-        filters.append(TributeModel.year_tag == year_tag)
-    if anonymous is not None:
-        mode = DisplayMode.anonymous if anonymous else DisplayMode.named
-        filters.append(TributeModel.display_mode == mode)
-    if featured_only:
-        filters.append(TributeModel.is_featured.is_(True))
-
-    if include_images:
-        query: Select[tuple[TributeModel]] = select(TributeModel).where(*filters)
-        query = query.order_by(TributeModel.is_featured.desc(), TributeModel.created_at.desc())
-        query = query.offset((page - 1) * page_size).limit(page_size)
-        return list(db.scalars(query).all())
-
-    query = select(
-        TributeModel.id,
-        TributeModel.type,
-        TributeModel.title,
-        TributeModel.content,
-        TributeModel.display_mode,
-        TributeModel.submitted_name,
-        TributeModel.relationship_to_ken,
-        TributeModel.year_tag,
-        TributeModel.occasion_date,
-        TributeModel.sticky_note_color,
-        TributeModel.pen_style,
-        TributeModel.paper_theme,
-        TributeModel.decorations,
-        TributeModel.public_display_name,
-        TributeModel.status,
-        TributeModel.visibility,
-        TributeModel.moderation_notes,
-        TributeModel.submitted_at,
-        TributeModel.is_featured,
-        TributeModel.created_at,
-        TributeModel.updated_at,
-        TributeModel.approved_at,
-        TributeModel.image_data_url.is_not(None).label("has_image"),
-    ).where(*filters)
-    query = query.order_by(TributeModel.is_featured.desc(), TributeModel.created_at.desc())
-    query = query.offset((page - 1) * page_size).limit(page_size)
-    rows = db.execute(query).mappings().all()
-    tributes: list[dict[str, Any]] = []
-    for row in rows:
-        tribute = dict(row)
-        tribute["image_data_url"] = None
-        tributes.append(tribute)
-    return tributes
+) -> list[PublicTribute]:
+    """Read approved public records using the selected image mode."""
+    return TributeRepository(db).list_public_tributes(
+        tribute_type, year_tag, anonymous, featured_only, page, page_size, include_images
+    )
 
 
 def list_tributes_by_status(
-    db: Session,
-    status: TributeStatus | None = None,
-    page: int = 1,
-    page_size: int = 50,
+    db: Session, status: TributeStatus | None = None, page: int = 1, page_size: int = 50
 ) -> list[TributeModel]:
-    page = max(1, page)
-    page_size = min(max(1, page_size), 100)
-
-    query: Select[tuple[TributeModel]] = select(TributeModel)
-    if status:
-        query = query.where(TributeModel.status == status)
-
-    query = query.order_by(TributeModel.created_at.desc())
-    query = query.offset((page - 1) * page_size).limit(page_size)
-    return list(db.scalars(query).all())
+    """Read the moderation queue with the existing page limits."""
+    return TributeRepository(db).list_tributes_by_status(status, page, page_size)
 
 
 def get_by_id(db: Session, tribute_id: str) -> TributeModel | None:
-    query: Select[tuple[TributeModel]] = select(TributeModel).where(TributeModel.id == tribute_id)
-    return db.scalars(query).first()
+    """Read a record for a protected use case."""
+    return TributeRepository(db).get_by_id(tribute_id)
 
 
-def get_public_by_id(db: Session, tribute_id: str) -> TributeModel | None:
-    query: Select[tuple[TributeModel]] = select(TributeModel).where(
-        TributeModel.id == tribute_id,
-        TributeModel.status == TributeStatus.approved,
-        TributeModel.visibility == Visibility.public,
-    )
-    return db.scalars(query).first()
+def get_public_by_id(db: Session, tribute_id: str) -> PublicTribute | None:
+    """Read a record only when currently approved and public."""
+    return TributeRepository(db).get_public_by_id(tribute_id)
 
 
 def get_public_image_data(db: Session, tribute_id: str) -> tuple[str, bytes] | None:
-    query = select(TributeModel.image_data_url).where(
-        TributeModel.id == tribute_id,
-        TributeModel.status == TributeStatus.approved,
-        TributeModel.visibility == Visibility.public,
-    )
-    image_data_url = db.scalars(query).first()
-    if not image_data_url:
-        return None
-    return decode_image_data_url(image_data_url)
+    """Decode an image only after its public visibility is checked."""
+    image_data_url = TributeRepository(db).get_public_image_url(tribute_id)
+    return decode_image_data_url(image_data_url) if image_data_url else None
 
 
-def decode_image_data_url(image_data_url: str) -> tuple[str, bytes] | None:
-    if not image_data_url.startswith("data:image/") or ";base64," not in image_data_url:
-        return None
-
-    header, encoded = image_data_url.split(",", 1)
-    media_type = header[5:].split(";")[0]
-    if media_type not in {"image/jpeg", "image/png", "image/webp"}:
-        return None
-
-    try:
-        return media_type, base64.b64decode(encoded, validate=True)
-    except (binascii.Error, ValueError):
-        return None
-
-
-def set_status(db: Session, tribute: TributeModel, status: TributeStatus) -> TributeModel:
+def apply_status(tribute: TributeModel, status: TributeStatus) -> None:
+    """Apply status and timestamps within the calling moderation transaction."""
+    now = datetime.now(timezone.utc)
     tribute.status = status
-    tribute.reviewed_at = datetime.now(timezone.utc)
+    tribute.reviewed_at = now
     if status == TributeStatus.approved:
-        now = datetime.now(timezone.utc)
         tribute.published_at = now
         tribute.approved_at = now
-    tribute.updated_at = datetime.now(timezone.utc)
-
-    db.add(tribute)
-    db.commit()
-    db.refresh(tribute)
-    return tribute
+    tribute.updated_at = now
 
 
-def set_featured(db: Session, tribute: TributeModel, is_featured: bool) -> TributeModel:
-    tribute.is_featured = is_featured
-    tribute.updated_at = datetime.now(timezone.utc)
-    db.add(tribute)
-    db.commit()
-    db.refresh(tribute)
-    return tribute
-
-
-def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributePatch) -> TributeModel:
+def apply_admin_patch(tribute: TributeModel, payload: AdminTributePatch) -> None:
+    """Apply validated field edits before the service stages database changes."""
     candidate_content = payload.content.strip() if payload.content is not None else tribute.content
     candidate_title = payload.title if payload.title is not None else tribute.title
     candidate_theme = payload.paper_theme or tribute.paper_theme
@@ -224,13 +128,24 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
         else tribute.decorations
     )
     if tribute.type == TributeType.message and len(candidate_content) > 1500:
-        raise ValueError("messages must be 1500 characters or fewer")
+        raise ConflictError("messages must be 1500 characters or fewer")
     if tribute.type == TributeType.message and (
         candidate_theme != PaperTheme.plain or candidate_decorations
     ):
-        raise ValueError("memory paper styling is only available for memory recollections")
+        raise ConflictError("memory paper styling is only available for memory recollections")
     if tribute.type == TributeType.memory_recollection and (candidate_title or "").strip():
-        raise ValueError("memory recollections do not use a separate title")
+        raise ConflictError("memory recollections do not use a separate title")
+
+    if payload.ai_consent and payload.ai_consent_basis is None and tribute.ai_consent_basis is None:
+        raise ConflictError("An AI consent basis is required when recording consent")
+
+    new_consent = payload.ai_consent is True and not tribute.ai_consent
+    if (
+        tribute.ai_use_status == AIUseStatus.excluded
+        and payload.ai_use_status not in {None, AIUseStatus.excluded}
+        and not (new_consent and payload.ai_use_status == AIUseStatus.pending_review)
+    ):
+        raise ConflictError("Use Include & index to include an excluded tribute")
 
     if payload.title is not None:
         tribute.title = payload.title.strip() or None
@@ -258,14 +173,10 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
     if payload.featured is not None:
         tribute.is_featured = payload.featured
     if payload.moderation_status is not None:
-        tribute.status = payload.moderation_status
-        tribute.reviewed_at = datetime.now(timezone.utc)
-        if payload.moderation_status == TributeStatus.approved:
-            now = datetime.now(timezone.utc)
-            tribute.published_at = now
-            tribute.approved_at = now
+        apply_status(tribute, payload.moderation_status)
 
-    if "ai_consent" in payload.model_fields_set:
+    consent_supplied = "ai_consent" in payload.model_fields_set
+    if consent_supplied:
         tribute.ai_consent = bool(payload.ai_consent)
         if not tribute.ai_consent:
             tribute.ai_consent_basis = None
@@ -273,12 +184,10 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
             tribute.ai_consent_at = None
             tribute.ai_use_status = AIUseStatus.excluded
         else:
-            if payload.ai_consent_basis is None and tribute.ai_consent_basis is None:
-                raise ValueError("An AI consent basis is required when recording consent")
             tribute.ai_consent_basis = payload.ai_consent_basis or tribute.ai_consent_basis
             tribute.ai_consent_policy_version = settings.ai_consent_policy_version
             tribute.ai_consent_at = tribute.ai_consent_at or datetime.now(timezone.utc)
-            if tribute.ai_use_status == AIUseStatus.excluded:
+            if new_consent and tribute.ai_use_status == AIUseStatus.excluded:
                 tribute.ai_use_status = AIUseStatus.pending_review
     elif payload.ai_consent_basis is not None:
         tribute.ai_consent_basis = payload.ai_consent_basis
@@ -287,12 +196,7 @@ def apply_admin_patch(db: Session, tribute: TributeModel, payload: AdminTributeP
         tribute.ai_redacted_content = (
             payload.ai_redacted_content.strip() if payload.ai_redacted_content else None
         )
-    if payload.ai_use_status is not None:
+    if payload.ai_use_status is not None and (not consent_supplied or payload.ai_consent):
         tribute.ai_use_status = payload.ai_use_status
 
     tribute.updated_at = datetime.now(timezone.utc)
-
-    db.add(tribute)
-    db.commit()
-    db.refresh(tribute)
-    return tribute

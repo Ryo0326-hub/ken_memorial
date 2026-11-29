@@ -1,0 +1,17 @@
+# Standalone test stack: never merge with docker-compose.yml or load .env.
+services:
+  postgres-test:
+    image: pgvector/pgvector:0.8.1-pg16
+    environment:
+      POSTGRES_USER: ken_test
+      POSTGRES_PASSWORD: ken_test
+      POSTGRES_DB: ken_memorial_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ken_test -d ken_memorial_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

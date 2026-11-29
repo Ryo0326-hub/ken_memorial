@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const proxyTarget = process.env.VITE_API_PROXY_TARGET ?? "http://localhost:8000";
 
@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src")
+      "@": fileURLToPath(new URL("./src", import.meta.url))
     }
   },
   server: {

@@ -1,0 +1,313 @@
+
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-top: 1rem;
+}
+
+.ui-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.68rem;
+  overflow: hidden;
+  border: 1px solid rgba(132, 86, 58, 0.24);
+  border-radius: var(--control-radius-lg);
+  padding: 0.72rem 1.12rem;
+  font: 700 0.94rem/1 "Manrope", "Segoe UI", sans-serif;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform 180ms ease,
+    box-shadow 220ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    filter 220ms ease;
+  box-shadow:
+    0 12px 24px rgba(82, 48, 30, 0.14),
+    0 1px 0 rgba(255, 251, 246, 0.84) inset;
+}
+
+.ui-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 16px 28px rgba(82, 48, 30, 0.18),
+    0 1px 0 rgba(255, 251, 246, 0.92) inset;
+  filter: saturate(1.03);
+}
+
+.ui-button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.978);
+}
+
+.particle-button--active {
+  animation: mechanical-button-press 460ms cubic-bezier(0.22, 0.9, 0.34, 1);
+}
+
+.ui-button:disabled {
+  opacity: 0.62;
+  cursor: default;
+  box-shadow: none;
+}
+
+.ui-button--default {
+  color: #fff;
+  background:
+    radial-gradient(circle at 20% 22%, rgba(255, 231, 214, 0.24) 0 18%, transparent 32%),
+    linear-gradient(145deg, #d88656 0%, #ab5b33 38%, #813417 100%);
+}
+
+.ui-button--soft {
+  color: var(--accent-deep);
+  background:
+    radial-gradient(circle at 18% 20%, rgba(255, 255, 255, 0.8) 0 16%, transparent 28%),
+    linear-gradient(145deg, rgba(255, 249, 245, 0.98), rgba(239, 221, 210, 0.96));
+  border-color: rgba(132, 90, 64, 0.2);
+}
+
+.ui-button--outline {
+  color: var(--accent-deep);
+  background: linear-gradient(145deg, rgba(255, 252, 249, 0.82), rgba(250, 240, 232, 0.72));
+  border-color: rgba(116, 79, 57, 0.28);
+}
+
+.ui-button--ghost {
+  color: var(--accent-deep);
+  background: rgba(255, 248, 241, 0.32);
+  box-shadow: none;
+}
+
+.ui-button--link {
+  color: var(--accent-deep);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.ui-button--default-size {
+  min-height: 44px;
+}
+
+.ui-button--sm {
+  min-height: 38px;
+  padding: 0.54rem 0.9rem;
+  font-size: 0.84rem;
+}
+
+.ui-button--lg {
+  min-height: 48px;
+  padding: 0.78rem 1.3rem;
+  font-size: 0.98rem;
+}
+
+.ui-button--icon {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: var(--control-radius);
+}
+
+.action-button,
+.admin-panel .ui-button {
+  gap: 0.6rem;
+  min-height: 48px;
+  border: 1px solid rgba(75, 100, 110, 0.22);
+  border-radius: 14px;
+  color: #173247;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 6px 16px rgba(38, 61, 73, 0.12);
+}
+
+.action-button:hover:not(:disabled),
+.admin-panel .ui-button:hover:not(:disabled) {
+  border-color: rgba(20, 115, 160, 0.42);
+  background: #fff;
+  box-shadow: 0 9px 20px rgba(38, 91, 119, 0.18);
+}
+
+/* Icon-only submit button: the icon carries the label, so drop the button
+   chrome and let it stand on its own with a pressable, tactile feel. */
+.action-button--submit {
+  min-width: 0;
+  min-height: 0;
+  gap: 0;
+  padding: 8px;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 130ms cubic-bezier(0.3, 0.7, 0.4, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.submit-action-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.action-button--submit .particle-button__label,
+.action-button--submit .particle-button__sheen,
+.action-button--submit .particle-button__glow {
+  display: none;
+}
+
+.action-button--submit .particle-button__icon {
+  width: auto;
+  height: auto;
+  opacity: 1;
+}
+
+.action-button--submit:hover:not(:disabled) {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  transform: translateY(-2px);
+}
+
+.action-button--submit:active:not(:disabled) {
+  transform: translateY(3px) scale(0.95);
+  transition-duration: 60ms;
+}
+
+.action-button--submit-busy {
+  cursor: progress;
+}
+
+.action-button__icon {
+  display: block;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.action-button__icon--submit {
+  width: auto;
+  height: 52px;
+  filter: drop-shadow(0 7px 11px rgba(38, 61, 73, 0.26));
+  transition: filter 130ms ease;
+}
+
+.action-button--submit:hover:not(:disabled) .action-button__icon--submit {
+  filter: drop-shadow(0 11px 16px rgba(38, 91, 119, 0.32));
+}
+
+.action-button--submit:active:not(:disabled) .action-button__icon--submit {
+  filter: drop-shadow(0 2px 3px rgba(38, 61, 73, 0.3));
+}
+
+.action-button--submit:disabled .action-button__icon--submit,
+.action-button--submit-busy .action-button__icon--submit {
+  opacity: 0.55;
+  filter: grayscale(0.35) drop-shadow(0 3px 6px rgba(38, 61, 73, 0.16));
+}
+
+.action-button--sign-in .action-button__icon {
+  width: 31px;
+  height: 31px;
+}
+
+.action-button--cancel .action-button__icon {
+  width: 27px;
+  height: 27px;
+}
+
+.action-button--start-over .action-button__icon {
+  width: 31px;
+  height: 31px;
+}
+
+.chat-notice-action .particle-button__icon {
+  order: -1;
+}
+
+.chat-notice-action .action-button__icon {
+  width: 31px;
+  height: 31px;
+}
+
+.particle-button-shell {
+  position: relative;
+  display: inline-flex;
+  overflow: visible;
+  --particle-button-glow: rgba(220, 135, 96, 0.38);
+}
+
+.particle-button-shell.particle-tone--soft {
+  --particle-button-glow: rgba(204, 165, 137, 0.3);
+}
+
+.particle-button-shell.particle-tone--sky {
+  --particle-button-glow: rgba(130, 183, 209, 0.32);
+}
+
+.particle-button-shell.particle-tone--mint {
+  --particle-button-glow: rgba(145, 187, 126, 0.32);
+}
+
+.particle-button-shell.particle-tone--lavender {
+  --particle-button-glow: rgba(172, 147, 214, 0.32);
+}
+
+.particle-button {
+  min-width: fit-content;
+}
+
+.particle-button__sheen,
+.particle-button__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.particle-button__sheen {
+  background: linear-gradient(120deg, transparent 22%, rgba(255, 255, 255, 0.24) 40%, transparent 56%);
+  transform: translateX(-120%);
+  transition: transform 360ms ease;
+  z-index: 0;
+}
+
+.particle-button:hover .particle-button__sheen {
+  transform: translateX(120%);
+}
+
+.particle-button__glow {
+  inset: auto 12% -45%;
+  height: 90%;
+  border-radius: 999px;
+  background: radial-gradient(circle at center, var(--particle-button-glow) 0%, rgba(0, 0, 0, 0) 68%);
+  z-index: -1;
+}
+
+.particle-button__label {
+  position: relative;
+  z-index: 1;
+}
+
+.particle-button__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  opacity: 0.82;
+}
+
+.particle-button__svg {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 2.15;
+}
+
+.particle-button--active .particle-button__icon {
+  animation: mechanical-icon-snap 460ms cubic-bezier(0.22, 0.9, 0.34, 1);
+}

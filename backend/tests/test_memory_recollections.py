@@ -13,7 +13,12 @@ from app.schemas.tribute import (
     TributeStatus,
     TributeType,
 )
-from app.services.tributes import apply_admin_patch, create_submission, set_status
+from app.services.moderation import change_status, patch_tribute
+from app.services.tributes import create_submission
+
+
+def reject_gateway():
+    raise AssertionError("A non-consented tribute must not reach the provider")
 
 
 def make_session() -> tuple[Session, object]:
@@ -50,7 +55,7 @@ def memory_payload() -> SubmissionCreate:
 def test_memory_style_round_trips_through_public_list_without_image_data() -> None:
     db, engine = make_session()
     try:
-        tribute = set_status(db, create_submission(db, memory_payload()), TributeStatus.approved)
+        tribute = change_status(db, create_submission(db, memory_payload()).id, TributeStatus.approved, reject_gateway)
         rows = get_tributes(
             type="memory_recollection",
             year=None,
@@ -87,7 +92,7 @@ def test_public_legacy_filter_aliases_both_select_messages() -> None:
                 display_mode=DisplayMode.anonymous,
             ),
         )
-        set_status(db, message, TributeStatus.approved)
+        change_status(db, message.id, TributeStatus.approved, reject_gateway)
         for legacy_type in ("birthday", "yearly_letter"):
             rows = get_tributes(
                 type=legacy_type,
@@ -110,10 +115,11 @@ def test_admin_can_change_theme_and_remove_decorations() -> None:
     db, engine = make_session()
     try:
         tribute = create_submission(db, memory_payload())
-        updated = apply_admin_patch(
+        updated = patch_tribute(
             db,
-            tribute,
+            tribute.id,
             AdminTributePatch(paper_theme=PaperTheme.lavender_edge, decorations=[]),
+            reject_gateway,
         )
 
         assert updated.paper_theme == PaperTheme.lavender_edge

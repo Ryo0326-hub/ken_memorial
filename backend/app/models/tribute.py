@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Index, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, Enum, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -103,6 +103,7 @@ class TributeModel(Base):
     ai_redacted_content: Mapped[str | None] = mapped_column(Text, nullable=True)
     ai_indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ai_index_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ai_index_revision: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
 
     @property
     def has_image(self) -> bool:

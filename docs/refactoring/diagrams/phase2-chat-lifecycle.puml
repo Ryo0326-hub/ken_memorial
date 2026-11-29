@@ -1,0 +1,22 @@
+@startuml
+skinparam shadowing false
+[*] --> Idle
+Idle --> Pending : send / active controller
+Pending --> Pending : checked status or delta
+Pending --> Complete : valid final + EOF
+Pending --> Failed : malformed / missing final / transport error
+Pending --> Idle : cancel / invalidate then abort
+Pending --> Idle : start over / invalidate, clear history
+Complete --> Pending : send next message
+Complete --> Idle : start over
+Failed --> Pending : retry
+Failed --> Idle : start over
+note right of Pending
+  Assistant turn is provisional.
+  Only the active request may update state.
+end note
+note right of Complete
+  Save completed turns to sessionStorage only.
+  Source IDs and grounding mode are validated.
+end note
+@enduml

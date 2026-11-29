@@ -1,0 +1,69 @@
+
+.privacy-note {
+  background: rgba(255, 246, 230, 0.82);
+  border: 1px dashed rgba(137, 83, 52, 0.45);
+  border-radius: 12px;
+  padding: 0.8rem;
+}
+
+.privacy-note h3 {
+  margin-top: 0;
+  margin-bottom: 0.45rem;
+}
+
+.privacy-note p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.status {
+  margin: 0.25rem 0 0;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.success {
+  color: var(--success);
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(23, 13, 8, 0.72);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.lightbox-card {
+  width: min(940px, 100%);
+  max-height: 92vh;
+  background: transparent;
+  border: 0;
+  border-radius: var(--control-radius-lg);
+  padding: 0;
+  cursor: zoom-out;
+}
+
+.lightbox-image {
+  width: 100%;
+  max-height: 92vh;
+  object-fit: contain;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 241, 225, 0.46);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.36);
+}
+
+.site-footer {
+  margin-top: 1rem;
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.9rem;
+}

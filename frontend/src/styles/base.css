@@ -1,0 +1,61 @@
+@import url("https://fonts.googleapis.com/css2?family=Bitcount+Prop+Single+Ink:wght@400&family=Caveat:wght@500;700&family=Indie+Flower&family=Kalam:wght@400;700&family=Manrope:wght@400;500;700&family=Patrick+Hand&family=Shadows+Into+Light&display=swap");
+
+:root {
+  --bg-top: #f1dfcf;
+  --bg-mid: #e6cdbb;
+  --bg-bottom: #d8b8a6;
+  --control-radius: 18px;
+  --control-radius-lg: 22px;
+  --surface: rgba(255, 249, 240, 0.86);
+  --surface-strong: #fff7ed;
+  --ink: #2d1f17;
+  --muted: #6e5a4b;
+  --accent: #9f4f2a;
+  --accent-deep: #6f2f16;
+  --border: rgba(93, 67, 49, 0.24);
+  --danger: #9f2727;
+  --success: #2f6e49;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+a,
+button,
+input,
+label,
+select,
+textarea,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  background:
+    radial-gradient(
+      980px 560px at 50% 14%,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(255, 255, 255, 0.88) 26%,
+      rgba(255, 255, 255, 0) 64%
+    ),
+    radial-gradient(
+      640px 380px at 16% 34%,
+      rgba(255, 255, 255, 0.42) 0%,
+      rgba(255, 255, 255, 0) 70%
+    ),
+    radial-gradient(
+      660px 400px at 84% 36%,
+      rgba(255, 255, 255, 0.36) 0%,
+      rgba(255, 255, 255, 0) 72%
+    ),
+    linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bottom) 100%);
+  min-height: 100vh;
+}
+
+img {
+  max-width: 100%;
+}

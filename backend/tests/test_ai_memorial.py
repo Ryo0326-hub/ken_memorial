@@ -35,8 +35,11 @@ from app.schemas.tribute import (
     Visibility,
 )
 from app.services.ai.chat import IMPERSONATION_BOUNDARY, create_chat_response
-from app.services.ai.memory import is_eligible_for_ai, retrieve_memories, sync_tribute_memory
-from app.services.ai.persona import activate_persona, create_persona, patch_persona
+from app.schemas.admin import AdminTributePatch
+from app.services.ai.governance import reindex_tribute_memory
+from app.services.ai.memory import is_eligible_for_ai, retrieve_memories
+from app.services.moderation import change_status, patch_tribute
+from app.services.ai.persona import activate_persona_by_id, create_persona, update_persona_by_id
 from app.services.ai.prompt import build_ken_guide_instructions, build_ken_profile_evidence
 from app.services.ai.safety import (
     CRISIS_RESPONSE,
@@ -182,13 +185,11 @@ def test_indexing_is_idempotent_and_revocation_deletes_chunks(session_factory) -
         db.refresh(tribute)
         gateway = FakeGateway(tribute.id)
 
-        sync_tribute_memory(db, tribute, gateway)
-        sync_tribute_memory(db, tribute, gateway)
+        reindex_tribute_memory(db, tribute.id, lambda: gateway)
+        reindex_tribute_memory(db, tribute.id, lambda: gateway)
         assert db.scalar(select(func.count(MemoryChunkModel.id))) == 1
 
-        tribute.ai_consent = False
-        tribute.ai_use_status = AIUseStatus.excluded
-        sync_tribute_memory(db, tribute, gateway)
+        patch_tribute(db, tribute.id, AdminTributePatch(ai_consent=False), lambda: gateway)
         assert db.scalar(select(func.count(MemoryChunkModel.id))) == 0
 
 
@@ -203,7 +204,7 @@ def test_approval_indexes_opted_in_pending_review_content(session_factory) -> No
         db.commit()
         db.refresh(tribute)
 
-        updated = sync_tribute_memory(db, tribute, FakeGateway(tribute.id))
+        updated = change_status(db, tribute.id, TributeStatus.approved, FakeGateway)
 
         assert updated.ai_use_status == AIUseStatus.included
         assert updated.ai_redacted_content == tribute.content
@@ -264,7 +265,7 @@ def test_chat_validates_model_sources_and_records_only_metadata(session_factory)
             ),
             persona,
             "privacy-safe-session-hash",
-            gateway=gateway,
+            gateway_factory=lambda: gateway,
         )
         assert [source.tribute_id for source in response.sources] == [tribute.id]
         assert gateway.generate_kwargs is not None
@@ -279,7 +280,7 @@ def test_chat_validates_model_sources_and_records_only_metadata(session_factory)
             ChatMessageRequest(session_id="12345678-1234-1234-1234-123456789012", message="Tell me another detail."),
             persona,
             "privacy-safe-session-hash",
-            gateway=FakeGateway("invented-private-source"),
+            gateway_factory=lambda: FakeGateway("invented-private-source"),
         )
         assert invalid.grounding_mode == GroundingMode.uncertain
         assert invalid.sources == []
@@ -368,7 +369,7 @@ def test_supported_grounding_modes_are_preserved(session_factory, mode, include_
             ),
             persona,
             "privacy-safe-session-hash",
-            gateway=FakeGateway(
+            gateway_factory=lambda: FakeGateway(
                 tribute.id if include_source else None,
                 message="The approved information supports this third-person answer.",
                 grounding_mode=mode,
@@ -424,7 +425,7 @@ def test_impersonation_requests_receive_fixed_boundary(session_factory, message)
             ),
             persona,
             "privacy-safe-session-hash",
-            gateway=FakeGateway(),
+            gateway_factory=lambda: FakeGateway(),
         )
 
         assert is_impersonation_request(message)
@@ -459,7 +460,7 @@ def test_generated_first_person_ken_narration_is_blocked(session_factory) -> Non
             ),
             persona,
             "privacy-safe-session-hash",
-            gateway=FakeGateway(
+            gateway_factory=lambda: FakeGateway(
                 tribute.id,
                 message="I remember how much I loved turning track into a competition.",
             ),
@@ -492,7 +493,7 @@ def test_documented_first_person_saying_is_allowed_as_a_quote(session_factory) -
             ),
             persona,
             "privacy-safe-session-hash",
-            gateway=FakeGateway(
+            gateway_factory=lambda: FakeGateway(
                 message='Ken was documented as saying, "I loved running."',
                 grounding_mode=GroundingMode.profile,
             ),
@@ -568,20 +569,20 @@ def test_persona_drafts_are_isolated_and_activation_supports_rollback(session_fa
             ),
             "Ryo",
         )
-        patch_persona(
+        update_persona_by_id(
             db,
-            second,
+            second.id,
             PersonaPatch(
                 profile=PersonaProfileContent(hobbies_and_interests=["Art and painting"]),
                 change_note="Reviewed art wording",
             ),
         )
-        activate_persona(db, second, "Ryo")
+        activate_persona_by_id(db, second.id, "Ryo")
         db.refresh(first)
         assert first.status == PersonaStatus.archived
         assert second.status == PersonaStatus.active
 
-        activate_persona(db, first, "Ryo")
+        activate_persona_by_id(db, first.id, "Ryo")
         db.refresh(second)
         assert first.status == PersonaStatus.active
         assert second.status == PersonaStatus.archived

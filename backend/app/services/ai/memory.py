@@ -1,40 +1,66 @@
+"""Memory eligibility, indexing and retrieval orchestration; repositories own queries."""
+
 from __future__ import annotations
 
 import hashlib
-import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from math import isfinite
 
-from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.ai import MemoryChunkModel
+from app.models.ai import EMBEDDING_DIMENSIONS, MemoryChunkModel
 from app.models.tribute import TributeModel
-from app.schemas.tribute import AIUseStatus, TributeStatus, Visibility
-from app.services.ai.openai_gateway import OpenAIGateway
+from app.repositories.memories import MemoryRepository, RetrievedMemory
+from app.repositories.tributes import TributeRepository
+from app.schemas.tribute import AI_INDEX_RETRY_MESSAGE, AIUseStatus, TributeStatus, Visibility
+from app.services.ai.gateway import EmbedderFactory
+from app.services.errors import ConflictError, NotFoundError
+from app.services.transactions import commit_on_success
 
 
-@dataclass
-class RetrievedMemory:
-    chunk: MemoryChunkModel
-    tribute: TributeModel
-    similarity: float
+@dataclass(frozen=True)
+class IndexOperation:
+    """Snapshot of an accepted index operation with no session-bound values."""
+
+    tribute_id: str
+    revision: int
+    texts: tuple[str, ...]
+    content_hashes: tuple[str, ...]
+    embedding_model: str
 
 
-def is_eligible_for_ai(tribute: TributeModel) -> bool:
+def has_ai_consent(tribute: TributeModel) -> bool:
+    """Require explicit consent, its source and the policy it was recorded under."""
+    return bool(tribute.ai_consent and tribute.ai_consent_basis and tribute.ai_consent_policy_version)
+
+
+def validate_index_request(tribute: TributeModel, text: str, *, action: str) -> None:
+    """Check consent, publication and reviewed text before persisting a request."""
+    if not has_ai_consent(tribute):
+        raise ConflictError("Valid contributor AI consent is required")
+    if tribute.status != TributeStatus.approved or tribute.visibility != Visibility.public:
+        raise ConflictError(f"Only approved, public tributes can be {action}")
+    if not text:
+        raise ConflictError("Sanitized AI memory text is required")
+
+
+def _can_index(tribute: TributeModel) -> bool:
     return bool(
         tribute.status == TributeStatus.approved
         and tribute.visibility == Visibility.public
-        and tribute.ai_consent
-        and tribute.ai_consent_basis is not None
-        and tribute.ai_consent_policy_version
-        and tribute.ai_use_status == AIUseStatus.included
+        and has_ai_consent(tribute)
         and (tribute.ai_redacted_content or "").strip()
     )
 
 
-def prepare_approved_tribute_for_indexing(tribute: TributeModel) -> TributeModel:
+def is_eligible_for_ai(tribute: TributeModel) -> bool:
+    """Check the existing full AI retrieval eligibility rule."""
+    return _can_index(tribute) and tribute.ai_use_status == AIUseStatus.included
+
+
+def prepare_approved_tribute_for_indexing(tribute: TributeModel) -> None:
     """Complete the AI-review handoff when an opted-in tribute is approved.
 
     Public approval is the human review boundary. A pending-review tribute can
@@ -44,21 +70,19 @@ def prepare_approved_tribute_for_indexing(tribute: TributeModel) -> TributeModel
     ready_for_review_handoff = bool(
         tribute.status == TributeStatus.approved
         and tribute.visibility == Visibility.public
-        and tribute.ai_consent
-        and tribute.ai_consent_basis is not None
-        and tribute.ai_consent_policy_version
+        and has_ai_consent(tribute)
         and tribute.ai_use_status in {AIUseStatus.pending_review, AIUseStatus.included}
     )
     if not ready_for_review_handoff:
-        return tribute
+        return
 
     if not (tribute.ai_redacted_content or "").strip():
         tribute.ai_redacted_content = tribute.content.strip()
     tribute.ai_use_status = AIUseStatus.included
-    return tribute
 
 
 def chunk_memory_text(text: str, target_chars: int = 1600, overlap_chars: int = 180) -> list[str]:
+    """Partition reviewed text on paragraph boundaries with limited overlap."""
     paragraphs = [part.strip() for part in text.replace("\r\n", "\n").split("\n\n") if part.strip()]
     if not paragraphs:
         return []
@@ -77,95 +101,95 @@ def chunk_memory_text(text: str, target_chars: int = 1600, overlap_chars: int = 
     return chunks
 
 
-def remove_memory_chunks(db: Session, tribute: TributeModel) -> None:
-    db.execute(delete(MemoryChunkModel).where(MemoryChunkModel.tribute_id == tribute.id))
+def stage_memory_index(db: Session, tribute: TributeModel) -> IndexOperation | None:
+    """Invalidate prior operations and stage an index change under the tribute lock."""
+    repository = MemoryRepository(db)
+    tribute.ai_index_revision += 1
+    if is_eligible_for_ai(tribute):
+        texts = tuple(chunk_memory_text(tribute.ai_redacted_content or ""))
+        hashes = tuple(hashlib.sha256(content.encode("utf-8")).hexdigest() for content in texts)
+        model = settings.openai_embedding_model
+        existing = repository.list_chunks(tribute.id)
+        if len(existing) == len(texts) and all(
+            chunk.chunk_index == index
+            and chunk.content_hash == hashes[index]
+            and chunk.embedding_model == model
+            for index, chunk in enumerate(existing)
+        ):
+            tribute.ai_indexed_at = tribute.ai_indexed_at or datetime.now(timezone.utc)
+            tribute.ai_index_error = None
+            return None
+
+        _clear_index(repository, tribute)
+        tribute.ai_use_status = AIUseStatus.pending_review
+        return IndexOperation(tribute.id, tribute.ai_index_revision, texts, hashes, model)
+
+    _clear_index(repository, tribute)
+    return None
+
+
+def _clear_index(repository: MemoryRepository, tribute: TributeModel) -> None:
+    repository.delete_chunks(tribute.id)
     tribute.ai_indexed_at = None
     tribute.ai_index_error = None
-    db.add(tribute)
-    db.commit()
 
 
-def sync_tribute_memory(
-    db: Session,
-    tribute: TributeModel,
-    gateway: OpenAIGateway | None = None,
+def finish_memory_index(
+    db: Session, tribute: TributeModel, operation: IndexOperation | None, gateway_factory: EmbedderFactory
 ) -> TributeModel:
-    prepare_approved_tribute_for_indexing(tribute)
-    if not is_eligible_for_ai(tribute):
-        remove_memory_chunks(db, tribute)
-        return tribute
-
-    texts = chunk_memory_text((tribute.ai_redacted_content or "").strip())
-    content_hashes = [hashlib.sha256(content.encode("utf-8")).hexdigest() for content in texts]
-    existing = list(
-        db.scalars(
-            select(MemoryChunkModel)
-            .where(MemoryChunkModel.tribute_id == tribute.id)
-            .order_by(MemoryChunkModel.chunk_index)
-        )
-    )
-    if (
-        len(existing) == len(texts)
-        and all(
-            item.chunk_index == index
-            and item.content_hash == content_hashes[index]
-            and item.embedding_model == settings.openai_embedding_model
-            for index, item in enumerate(existing)
-        )
-    ):
-        tribute.ai_indexed_at = tribute.ai_indexed_at or datetime.now(timezone.utc)
-        tribute.ai_index_error = None
-        db.add(tribute)
-        db.commit()
-        db.refresh(tribute)
+    """Embed outside the transaction, then commit only the still-current operation."""
+    if operation is None:
         return tribute
 
     try:
-        gateway = gateway or OpenAIGateway()
-        embeddings = gateway.embed(texts)
-        if len(embeddings) != len(texts):
-            raise RuntimeError("Embedding provider returned an unexpected number of vectors")
+        vectors = gateway_factory().embed(list(operation.texts))
+        if len(vectors) != len(operation.texts) or any(
+            len(vector) != EMBEDDING_DIMENSIONS or not all(isfinite(value) for value in vector)
+            for vector in vectors
+        ):
+            raise ValueError("Invalid embedding vectors")
+    except Exception:
+        # Provider exceptions can contain input text or credentials.
+        vectors = None
 
-        db.execute(delete(MemoryChunkModel).where(MemoryChunkModel.tribute_id == tribute.id))
-        for index, (content, embedding) in enumerate(zip(texts, embeddings, strict=True)):
-            db.add(
-                MemoryChunkModel(
-                    tribute_id=tribute.id,
-                    chunk_index=index,
-                    content=content,
-                    content_hash=content_hashes[index],
-                    embedding=embedding,
-                    embedding_model=settings.openai_embedding_model,
-                )
-            )
-        tribute.ai_use_status = AIUseStatus.included
-        tribute.ai_indexed_at = datetime.now(timezone.utc)
-        tribute.ai_index_error = None
-        db.add(tribute)
-        db.commit()
-        db.refresh(tribute)
-        return tribute
-    except Exception as exc:
-        db.rollback()
-        current = db.get(TributeModel, tribute.id)
+    repository = TributeRepository(db)
+    with commit_on_success(db):
+        current = repository.get_by_id(operation.tribute_id, for_update=True)
         if current is None:
-            raise
-        prepare_approved_tribute_for_indexing(current)
-        current.ai_use_status = AIUseStatus.index_error
-        current.ai_index_error = f"{type(exc).__name__}: {str(exc)[:500]}"
-        current.ai_indexed_at = None
-        db.add(current)
-        db.commit()
-        db.refresh(current)
-        return current
+            raise NotFoundError("Tribute not found")
+        if (
+            current.ai_index_revision == operation.revision
+            and current.ai_use_status == AIUseStatus.pending_review
+            and _can_index(current)
+        ):
+            if vectors is None:
+                current.ai_use_status = AIUseStatus.index_error
+                current.ai_index_error = AI_INDEX_RETRY_MESSAGE
+            else:
+                _write_memory_index(db, current, operation, vectors)
+    return current
 
 
-def _cosine_similarity(left: list[float], right: list[float]) -> float:
-    if not left or not right or len(left) != len(right):
-        return 0.0
-    numerator = sum(a * b for a, b in zip(left, right, strict=True))
-    denominator = math.sqrt(sum(a * a for a in left)) * math.sqrt(sum(b * b for b in right))
-    return numerator / denominator if denominator else 0.0
+def _write_memory_index(
+    db: Session, tribute: TributeModel, operation: IndexOperation, vectors: list[list[float]]
+) -> None:
+    repository = MemoryRepository(db)
+    for index, (content, content_hash, vector) in enumerate(
+        zip(operation.texts, operation.content_hashes, vectors, strict=True)
+    ):
+        repository.stage_chunk(
+            MemoryChunkModel(
+                tribute_id=operation.tribute_id,
+                chunk_index=index,
+                content=content,
+                content_hash=content_hash,
+                embedding=vector,
+                embedding_model=operation.embedding_model,
+            )
+        )
+    tribute.ai_use_status = AIUseStatus.included
+    tribute.ai_indexed_at = datetime.now(timezone.utc)
+    tribute.ai_index_error = None
 
 
 def retrieve_memories(
@@ -175,46 +199,10 @@ def retrieve_memories(
     limit: int = 5,
     candidate_limit: int = 8,
 ) -> list[RetrievedMemory]:
-    eligibility = (
-        TributeModel.status == TributeStatus.approved,
-        TributeModel.visibility == Visibility.public,
-        TributeModel.ai_consent.is_(True),
-        TributeModel.ai_consent_basis.is_not(None),
-        TributeModel.ai_consent_policy_version.is_not(None),
-        TributeModel.ai_use_status == AIUseStatus.included,
-        TributeModel.ai_redacted_content.is_not(None),
-        MemoryChunkModel.embedding_model == settings.openai_embedding_model,
+    """Apply the existing similarity cutoff and per-tribute diversity after repository retrieval."""
+    candidates = MemoryRepository(db).ranked_candidates(
+        query_embedding, settings.openai_embedding_model, candidate_limit
     )
-
-    if db.bind is not None and db.bind.dialect.name == "postgresql":
-        distance = MemoryChunkModel.embedding.cosine_distance(query_embedding)
-        statement = (
-            select(MemoryChunkModel, TributeModel, distance.label("distance"))
-            .join(TributeModel, TributeModel.id == MemoryChunkModel.tribute_id)
-            .where(*eligibility)
-            .order_by(distance)
-            .limit(candidate_limit)
-        )
-        candidates = [
-            RetrievedMemory(chunk=chunk, tribute=tribute, similarity=1.0 - float(distance_value))
-            for chunk, tribute, distance_value in db.execute(statement).all()
-        ]
-    else:
-        statement = (
-            select(MemoryChunkModel, TributeModel)
-            .join(TributeModel, TributeModel.id == MemoryChunkModel.tribute_id)
-            .where(*eligibility)
-        )
-        candidates = [
-            RetrievedMemory(
-                chunk=chunk,
-                tribute=tribute,
-                similarity=_cosine_similarity(list(chunk.embedding), query_embedding),
-            )
-            for chunk, tribute in db.execute(statement).all()
-        ]
-        candidates.sort(key=lambda item: item.similarity, reverse=True)
-        candidates = candidates[:candidate_limit]
 
     diverse: list[RetrievedMemory] = []
     seen_tributes: set[str] = set()

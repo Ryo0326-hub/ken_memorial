@@ -1,0 +1,52 @@
+@startuml
+title Ken Memorial — Current architecture (8a619ae)
+top to bottom direction
+skinparam backgroundColor #FAFBFD
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam defaultFontName SansSerif
+skinparam ArrowColor #64748B
+skinparam packageBorderColor #94A3B8
+skinparam componentBackgroundColor #FFFFFF
+skinparam componentBorderColor #64748B
+
+actor "Visitor / admin" as user
+package "Browser — React + TypeScript + Vite" #EFF6FF {
+  component "App.tsx\nRoutes + wall + forms + moderation\nHTTP + local storage helpers" as app
+  component "KenChatPage\nUI + stream parser + history" as chatui
+  component "AdminAiPanel\nGovernance UI + HTTP" as adminui
+  database "Browser storage\nAdmin token / notice / chat history" as storage
+  app --> chatui : renders
+  app --> adminui : renders
+  app --> storage
+  chatui --> storage
+}
+user --> app
+
+package "Backend — FastAPI" #F0FDF4 {
+  component "Public / submission / admin routes" as routes
+  component "Chat / AI admin routes\nHTTP + some policy + direct writes" as airoutes #FFF7ED
+  component "Tribute services\nPolicy + queries + commits" as tributes
+  component "AI services\nChat / memory / profile / rate limits\nPrompt and safety checks" as aiservices
+  component "OpenAIGateway" as gateway
+  routes --> tributes
+  routes --> aiservices : indexing
+  airoutes --> aiservices
+  airoutes --> tributes
+  aiservices --> gateway
+}
+app --> routes : HTTP JSON
+app --> airoutes : AI governance
+chatui --> airoutes : JSON / checked NDJSON
+adminui --> airoutes : bearer-authenticated JSON
+database "PostgreSQL + pgvector\nTributes + images + profiles + chunks\nGeneration metadata / feedback / rate events" as db
+cloud "OpenAI APIs\nModeration / embeddings / generation" as provider
+tributes --> db
+aiservices --> db
+airoutes -[#D97706]-> db : direct queries and commits
+gateway --> provider
+legend bottom
+  Orange: boundary to improve. Existing service separation is retained.
+  Schematic source architecture; live deployment configuration not verified.
+endlegend
+@enduml

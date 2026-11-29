@@ -1,0 +1,698 @@
+
+/* Message and memory recollection experience */
+.character-count {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.memory-editor {
+  display: grid;
+  gap: 1.2rem;
+}
+
+.memory-paper--wildflower_corners .memory-paper__theme {
+  background:
+    radial-gradient(circle at 5% 7%, #dfb86e 0 4px, transparent 5px),
+    radial-gradient(circle at 9% 10%, #98abc2 0 5px, transparent 6px),
+    radial-gradient(circle at 13% 5%, #c89aa1 0 4px, transparent 5px),
+    radial-gradient(circle at 92% 91%, #c89aa1 0 5px, transparent 6px),
+    radial-gradient(circle at 96% 85%, #e1c073 0 4px, transparent 5px),
+    radial-gradient(ellipse at 2% 2%, rgba(115, 145, 105, 0.15), transparent 19%),
+    radial-gradient(ellipse at 98% 98%, rgba(115, 145, 105, 0.14), transparent 19%);
+}
+
+.memory-paper--eucalyptus_frame .memory-paper__theme {
+  background:
+    radial-gradient(ellipse at 3% 16%, rgba(120, 151, 126, 0.62) 0 8px, transparent 9px),
+    radial-gradient(ellipse at 4% 48%, rgba(120, 151, 126, 0.5) 0 9px, transparent 10px),
+    radial-gradient(ellipse at 3% 80%, rgba(120, 151, 126, 0.58) 0 8px, transparent 9px),
+    radial-gradient(ellipse at 97% 22%, rgba(120, 151, 126, 0.58) 0 9px, transparent 10px),
+    radial-gradient(ellipse at 96% 58%, rgba(120, 151, 126, 0.48) 0 8px, transparent 9px),
+    radial-gradient(ellipse at 97% 86%, rgba(120, 151, 126, 0.55) 0 9px, transparent 10px),
+    linear-gradient(90deg, rgba(103, 132, 108, 0.13), transparent 7%, transparent 93%, rgba(103, 132, 108, 0.13));
+}
+
+.memory-paper--lavender_edge .memory-paper__theme {
+  background:
+    radial-gradient(ellipse at 3.8% 12%, rgba(135, 111, 156, 0.72) 0 4px, transparent 5px),
+    radial-gradient(ellipse at 5.2% 24%, rgba(135, 111, 156, 0.62) 0 4px, transparent 5px),
+    radial-gradient(ellipse at 3.6% 37%, rgba(135, 111, 156, 0.68) 0 4px, transparent 5px),
+    radial-gradient(ellipse at 5% 51%, rgba(135, 111, 156, 0.58) 0 4px, transparent 5px),
+    radial-gradient(ellipse at 3.5% 65%, rgba(135, 111, 156, 0.68) 0 4px, transparent 5px),
+    radial-gradient(ellipse at 4.8% 79%, rgba(135, 111, 156, 0.62) 0 4px, transparent 5px),
+    linear-gradient(83deg, transparent 0 4.5%, rgba(94, 126, 88, 0.28) 4.7% 5%, transparent 5.2%);
+}
+
+.memory-editor__paper-shell {
+  margin: 0 auto;
+  width: min(100%, 760px);
+  touch-action: none;
+}
+
+.memory-paper {
+  position: relative;
+  display: grid;
+  isolation: isolate;
+  width: 100%;
+  min-height: 620px;
+  overflow: hidden;
+  background: #fffdf8;
+  box-shadow: 0 24px 52px rgba(68, 52, 40, 0.17), 0 2px 7px rgba(68, 52, 40, 0.09);
+  clip-path: polygon(0.6% 0.3%, 10% 0, 21% 0.45%, 34% 0.1%, 47% 0.38%, 61% 0, 76% 0.35%, 89% 0.08%, 99.6% 0.5%, 100% 14%, 99.7% 29%, 100% 45%, 99.65% 61%, 100% 78%, 99.45% 99.5%, 84% 100%, 68% 99.65%, 50% 100%, 33% 99.6%, 15% 100%, 0.4% 99.4%, 0 82%, 0.35% 64%, 0 47%, 0.4% 29%);
+}
+
+.memory-paper__grain,
+.memory-paper__theme,
+.memory-paper__decorations,
+.memory-paper__writing {
+  position: absolute;
+  inset: 0;
+}
+
+.memory-paper__grain {
+  z-index: 0;
+  opacity: 0.38;
+  background:
+    repeating-linear-gradient(9deg, transparent 0 4px, rgba(104, 87, 70, 0.025) 5px 6px),
+    repeating-linear-gradient(91deg, transparent 0 7px, rgba(123, 101, 78, 0.03) 8px 9px),
+    radial-gradient(circle at 30% 20%, rgba(155, 129, 95, 0.08) 0 0.7px, transparent 0.9px) 0 0 / 11px 13px;
+}
+
+.memory-paper__theme {
+  z-index: 0;
+  pointer-events: none;
+}
+
+.memory-paper__decorations {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.memory-paper--interactive .memory-paper__decorations {
+  z-index: 3;
+}
+
+.memory-sticker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 10%, 78px);
+  aspect-ratio: 1;
+  border: 0;
+  background: transparent;
+  filter: drop-shadow(0 3px 3px rgba(65, 52, 43, 0.12));
+  transform-origin: center;
+}
+
+.memory-sticker img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.memory-sticker--interactive {
+  pointer-events: auto;
+  padding: 0;
+  touch-action: none;
+}
+
+.memory-sticker--photo {
+  width: clamp(108px, 24%, 160px);
+  aspect-ratio: 1;
+  filter: none;
+}
+
+.memory-sticker--photo .memory-sticker__move,
+.memory-sticker--photo:not(.memory-sticker--interactive) {
+  overflow: hidden;
+  border: 7px solid #fffdf8;
+  border-radius: 5px;
+  background: #f5f0e5;
+  box-shadow: 0 9px 18px rgba(65, 52, 43, 0.22);
+}
+
+.memory-sticker--photo .memory-sticker__move {
+  padding: 0;
+}
+
+.memory-sticker--photo img {
+  object-fit: contain;
+}
+
+.memory-sticker__move {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: grab;
+  padding: 3px;
+  touch-action: none;
+  transform-origin: center;
+}
+
+.memory-sticker__move:active {
+  cursor: grabbing;
+}
+
+.memory-sticker__move.is-selected {
+  outline: 2px dashed rgba(90, 108, 82, 0.76);
+  outline-offset: 3px;
+}
+
+.memory-sticker__delete {
+  position: absolute;
+  top: -11px;
+  right: -11px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(111, 75, 61, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.98);
+  color: #865b4e;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 3px 8px rgba(65, 52, 43, 0.18);
+}
+
+.memory-sticker__delete:hover,
+.memory-sticker__delete:focus-visible {
+  background: #fff4ef;
+  color: #6f3d31;
+}
+
+.memory-sticker__delete svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+}
+
+.memory-paper__writing {
+  z-index: 2;
+  padding: clamp(4.2rem, 10vw, 7.6rem) clamp(3rem, 10vw, 7.8rem);
+  pointer-events: none;
+}
+
+.memory-paper__text {
+  margin: 0;
+  color: #493f38;
+  font-family: var(--font-handwritten, "Bradley Hand", "Segoe Print", cursive);
+  font-size: clamp(1.05rem, 2.1vw, 1.35rem);
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.memory-paper__input-label {
+  display: block;
+  height: 100%;
+  pointer-events: auto;
+}
+
+.memory-paper__input-label textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 430px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #493f38;
+  font-family: var(--font-handwritten, "Bradley Hand", "Segoe Print", cursive);
+  font-size: clamp(1.05rem, 2.1vw, 1.35rem);
+  line-height: 1.8;
+  resize: none;
+}
+
+.memory-paper__input-label textarea:focus {
+  outline: none;
+}
+
+.memory-sticker-workbench {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0 auto;
+  width: min(100%, 860px);
+  border: 1px solid rgba(102, 82, 64, 0.17);
+  border-radius: 22px;
+  background: rgba(250, 248, 240, 0.8);
+  padding: 1rem;
+}
+
+.memory-sticker-heading,
+.memory-sticker-controls,
+.admin-decoration-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+.memory-sticker-heading h3,
+.memory-sticker-heading p {
+  margin: 0;
+}
+
+.memory-sticker-heading p {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.memory-sticker-heading > span {
+  white-space: nowrap;
+}
+
+.memory-sticker-tray {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(64px, 1fr));
+  gap: 0.45rem;
+}
+
+.memory-sticker-tray button {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  border: 1px solid rgba(104, 82, 64, 0.16);
+  border-radius: 14px;
+  background: #fffdf8;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0.45rem 0.25rem;
+  font-size: 0.67rem;
+}
+
+.memory-sticker-tray button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.memory-sticker-tray img {
+  width: 42px;
+  height: 42px;
+}
+
+.memory-sticker-controls {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  border-top: 1px solid rgba(102, 82, 64, 0.14);
+  padding-top: 0.75rem;
+}
+
+.memory-sticker-controls button,
+.memory-dialog__head button,
+.admin-decoration-list button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 38px;
+  border: 1px solid rgba(75, 100, 110, 0.22);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.78);
+  color: #173247;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(38, 61, 73, 0.1);
+}
+
+.memory-sticker-controls svg,
+.memory-dialog__head svg {
+  width: 18px;
+  height: 18px;
+}
+
+.memory-photo-field {
+  margin-inline: auto;
+  width: min(100%, 760px);
+}
+
+.memory-gallery-preview .submit-photo-frame,
+.memory-gallery-frame {
+  border: 10px solid #f5f0e5;
+  outline: 1px solid rgba(84, 69, 55, 0.25);
+  background: #fbf8f1;
+  box-shadow: 0 14px 30px rgba(59, 45, 35, 0.15);
+}
+
+.memory-wall-card {
+  position: relative;
+  min-width: 0;
+}
+
+.memory-wall-card > .chip {
+  position: absolute;
+  z-index: 3;
+  top: 0.8rem;
+  left: 0.8rem;
+}
+
+.memory-wall-card__open {
+  display: grid;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+}
+
+.memory-paper--compact {
+  min-height: 260px;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.memory-wall-card__open:hover .memory-paper--compact {
+  transform: translateY(-4px) rotate(-0.2deg);
+  box-shadow: 0 28px 56px rgba(68, 52, 40, 0.2);
+}
+
+.memory-paper--compact .memory-paper__writing {
+  padding: 2.8rem 2.6rem 2.2rem;
+}
+
+.memory-paper--compact .memory-paper__text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.memory-wall-card--tall .memory-paper--compact {
+  min-height: 360px;
+}
+
+.memory-wall-card--tall {
+  align-self: stretch;
+}
+
+.memory-wall-card--tall .memory-wall-card__open,
+.memory-wall-card--tall .memory-paper--compact {
+  height: 100%;
+}
+
+.memory-wall-card--tall .memory-paper--compact .memory-paper__writing {
+  padding: 4.2rem 3.3rem 3.5rem;
+}
+
+.memory-wall-card--tall .memory-paper--compact .memory-paper__text {
+  -webkit-line-clamp: 7;
+}
+
+.memory-wall-card__content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.memory-wall-card__footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  color: #655d55;
+  font-family: var(--font-handwritten, "Bradley Hand", "Segoe Print", cursive);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.memory-wall-card__footer time {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.loading-memory-paper {
+  display: block;
+  padding: 4.5rem 3.2rem;
+}
+
+.loading-memory-paper .loading-note-lines {
+  position: relative;
+  z-index: 1;
+}
+
+.memory-dialog {
+  width: min(900px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  border: 0;
+  border-radius: 26px;
+  background: #f5f0e7;
+  box-shadow: 0 30px 90px rgba(35, 27, 21, 0.32);
+  padding: 0;
+}
+
+.memory-dialog::backdrop {
+  background: rgba(42, 35, 29, 0.58);
+  backdrop-filter: blur(5px);
+}
+
+.memory-dialog__inner {
+  display: grid;
+  gap: 1.1rem;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.memory-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.memory-dialog__head h2,
+.memory-dialog__head span {
+  margin: 0;
+}
+
+.memory-dialog__head span {
+  color: #74806c;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.memory-dialog__byline {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.memory-gallery-frame {
+  margin: 0 auto;
+  max-width: 620px;
+  padding: 8px;
+}
+
+.memory-gallery-frame img {
+  display: block;
+  width: 100%;
+  max-height: 560px;
+  object-fit: contain;
+}
+
+.admin-memory-preview {
+  display: grid;
+  gap: 1rem;
+  border: 1px solid rgba(98, 78, 62, 0.18);
+  border-radius: 20px;
+  background: rgba(247, 244, 235, 0.82);
+  padding: 1rem;
+}
+
+.admin-memory-preview .memory-paper {
+  min-height: 450px;
+}
+
+.admin-decoration-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin-decoration-list > div {
+  width: 100%;
+}
+
+.admin-decoration-list button {
+  min-height: 34px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 760px) {
+  .memory-sticker-tray {
+    grid-template-columns: repeat(4, minmax(58px, 1fr));
+  }
+
+  .memory-paper {
+    min-height: 510px;
+  }
+
+  .memory-paper__writing {
+    padding: 4.6rem 2.8rem;
+  }
+
+  .memory-paper__input-label textarea {
+    min-height: 350px;
+  }
+
+  .memory-paper--compact {
+    min-height: 330px;
+  }
+
+  .memory-paper--compact .memory-paper__writing {
+    padding: 4rem 2.7rem 3rem;
+  }
+
+}
+
+@media (max-width: 480px) {
+  .memory-sticker-tray button span {
+    display: none;
+  }
+
+  .memory-paper__writing {
+    padding: 4rem 2.15rem;
+  }
+
+  .memory-sticker {
+    width: 48px;
+  }
+
+  .memory-sticker-controls {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+
+  .memory-sticker-controls > span {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .memory-sticker-controls button {
+    min-width: 34px;
+    min-height: 34px;
+    flex: 0 0 34px;
+  }
+
+  .memory-dialog {
+    width: calc(100vw - 0.75rem);
+    max-height: calc(100dvh - 0.75rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-paper--compact {
+    transition: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .site-shell {
+    padding: 0.6rem 0.55rem 3rem;
+  }
+
+  .hero-panel,
+  .content-panel {
+    border-radius: 16px;
+  }
+
+  .home-tribute-wall .content-panel {
+    --cork-texture-size: 460px;
+    min-height: 480px;
+    padding: 0.95rem 0.75rem;
+    border-width: 4px;
+  }
+
+  .tribute-wall-toolbar {
+    align-items: center;
+    flex-direction: row;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .tribute-wall-toolbar .section-head {
+    min-width: 0;
+  }
+
+  .tribute-wall-filter {
+    align-self: auto;
+    flex: 0 0 clamp(104px, 35vw, 132px);
+    width: clamp(104px, 35vw, 132px);
+    margin-left: auto;
+  }
+
+  .tribute-wall-filter select {
+    min-height: 38px;
+    padding: 0.4rem 0.55rem;
+  }
+
+  .hero-photo-float {
+    width: 54px;
+    --hero-photo-left-offset: 50px;
+    --hero-photo-up-offset: 20px;
+  }
+
+  .hero-photo-frame {
+    padding: 0.16rem;
+    border-radius: 6px;
+    box-shadow:
+      inset 0 0 0 2px rgba(255, 248, 238, 0.9),
+      0 5px 11px rgba(43, 26, 16, 0.16);
+  }
+
+  .eyebrow {
+    font-size: 0.74rem;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  textarea {
+    min-height: 150px;
+  }
+
+  .tribute-card:nth-child(even)::before {
+    width: 50px;
+    height: 16px;
+    top: -9px;
+  }
+
+  .tribute-card:nth-child(odd)::before {
+    width: 11px;
+    height: 12px;
+    top: -9px;
+    background-size: 100% 100%, 100% 46%, 64% 100%, 1px 9px;
+    box-shadow:
+      0 7px 0 -5px rgba(93, 101, 112, 0.82),
+      0 1px 4px rgba(0, 0, 0, 0.22);
+  }
+
+  .chip {
+    font-size: 0.7rem;
+  }
+
+  .note-color-grid,
+  .pen-grid {
+    grid-template-columns: 1fr;
+  }
+}
