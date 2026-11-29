@@ -19,18 +19,22 @@ import struct
 import threading
 import time
 import zlib
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
+import pytest
 import uvicorn
 from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_db
 from app.main import app
 from app.models.tribute import TributeModel
+from tests.integration.migrated_postgres import migrated_postgres
 
 
 def measure_build(dist: Path) -> dict:
@@ -90,11 +94,27 @@ def synthetic_png() -> bytes:
     ))
 
 
-def measure_api(sample_count: int) -> dict:
-    """Use only synthetic SQLite data and wait for the ephemeral server to exit."""
-    engine = create_engine("sqlite+pysqlite:///:memory:", poolclass=StaticPool,
-                           connect_args={"check_same_thread": False})
-    Base.metadata.create_all(engine)
+@contextmanager
+def benchmark_database(*, postgres: bool):
+    """Select an isolated SQLite or guarded migrated PostgreSQL fixture."""
+    if postgres:
+        with pytest.MonkeyPatch.context() as overrides:
+            with migrated_postgres(overrides) as engine:
+                yield engine
+    else:
+        engine = create_engine(
+            "sqlite+pysqlite:///:memory:", poolclass=StaticPool,
+            connect_args={"check_same_thread": False},
+        )
+        try:
+            Base.metadata.create_all(engine)
+            yield engine
+        finally:
+            engine.dispose()
+
+
+def measure_api(engine: Engine, sample_count: int) -> dict:
+    """Time the HTTP requests against the supplied synthetic database."""
     png = synthetic_png()
     image = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
     with Session(engine) as db:
@@ -177,18 +197,20 @@ def measure_api(sample_count: int) -> dict:
             worker.join(timeout=5)
             app.dependency_overrides.pop(get_db, None)
             request_logger.disabled = previous_log_state
-            engine.dispose()
-    return {"sample_count": sample_count, "image_fixture_bytes": len(png), "routes": result}
+    return {"database": engine.dialect.name, "sample_count": sample_count, "image_fixture_bytes": len(png), "routes": result}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, required=True, help="Vite output built with --manifest")
     parser.add_argument("--samples", type=int, default=40, help="Timed requests per endpoint")
+    parser.add_argument("--postgres", action="store_true", help="Use the migrated disposable PostgreSQL stack")
     args = parser.parse_args()
     if args.samples < 1:
         parser.error("--samples must be positive")
-    print(json.dumps({"bundle": measure_build(args.dist), "api": measure_api(args.samples)}, indent=2))
+    with benchmark_database(postgres=args.postgres) as engine:
+        result = {"bundle": measure_build(args.dist), "api": measure_api(engine, args.samples)}
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

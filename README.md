@@ -54,22 +54,25 @@ Use CPython 3.14.6 and Node 22.20.0. The Python version file and frontend lockfi
 
 ### Docker Compose
 
-Run from the root of the checkout.
+Run from the root of the checkout. Use `APP_ENV=development` in the local dotenv file. The command sets the database for this invocation to the Compose PostgreSQL service, including when an existing dotenv file contains a hosted connection.
 
 ```sh
 test -f .env || cp .env.example .env
-docker compose up --build -d
+DATABASE_URL=postgresql+psycopg://postgres:postgres@postgres:5432/ken_memorial \
+  docker compose up --build -d
 ```
 
-Open the frontend at `http://127.0.0.1:5173` and the API at `http://127.0.0.1:8000`. The local stack binds published ports to loopback and uses the local PostgreSQL service when the root dotenv file leaves `DATABASE_URL` empty.
+Open the frontend at `http://127.0.0.1:5173` and the API at `http://127.0.0.1:8000`. The local stack binds published ports to loopback.
 
 ### Run the frontend and API directly
 
-Start a local PostgreSQL service with pgvector. Use the example development dotenv settings and set `DATABASE_URL` for that service. The process environment has precedence over the root dotenv file, followed by the backend dotenv file.
+Confirm the local PostgreSQL service with pgvector is listening on port 5432. Use its own database and credentials in the exports below. The exports take precedence over both dotenv files and apply to the migration and API processes.
 
 ```sh
 cd backend
 test -f .env || cp .env.example .env
+export APP_ENV=development
+export DATABASE_URL=postgresql+psycopg://postgres:postgres@127.0.0.1:5432/ken_memorial
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install --no-deps -r requirements-runtime.lock

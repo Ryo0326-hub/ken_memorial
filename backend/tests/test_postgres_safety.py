@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.integration import test_postgres
+from tests.integration import migrated_postgres
 
 
 def test_postgres_fixture_rejects_populated_public_schema_before_writes(monkeypatch):
@@ -26,8 +26,7 @@ def test_postgres_fixture_rejects_populated_public_schema_before_writes(monkeypa
         def dispose(self):
             pass
 
-    monkeypatch.setattr(test_postgres, "create_engine", lambda *args, **kwargs: FakeEngine())
-    fixture = test_postgres.postgres_engine.__wrapped__(monkeypatch)
-    with pytest.raises(ValueError, match="public"):
-        next(fixture)
+    monkeypatch.setattr(migrated_postgres, "create_engine", lambda *args, **kwargs: FakeEngine())
+    with pytest.raises(ValueError, match="public"), migrated_postgres.migrated_postgres(monkeypatch):
+        pytest.fail("A populated database must not be handed to the caller")
     assert len(statements) == 1

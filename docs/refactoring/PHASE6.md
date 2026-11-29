@@ -44,7 +44,20 @@ The public entry loads **7,862 fewer gzip JS bytes (11.7%)**. Opening chat loads
 | Tribute detail | 66,407 | 1 | 34 → 19 | 5.501 → 5.667 | 7.726 → 7.128 |
 | Image | 49,363 | 1 | 1 → 1 | 4.792 → 4.751 | 5.803 → 6.739 |
 
-Every response body matched byte for byte across the six runs. Public list and detail queries now select the public DTO fields. They exclude private contributor and moderation values at the query boundary. The image-light path retained its smaller payload. Loopback timings varied and the light wall was slower in this run. The demonstrated backend gain is a narrower query result and a stronger data boundary. Production PostgreSQL timings and query plans require staging evidence.
+Every response body matched byte for byte across the six runs. Public list and detail queries now select the public DTO fields. They exclude private contributor and moderation values at the query boundary. The image-light path retained its smaller payload. Loopback timings varied and the light wall was slower in this run. The demonstrated backend gain is a narrower query result and a stronger data boundary. RF-13 is partially verified. The PostgreSQL staging comparison below remains open.
+
+## PostgreSQL staging comparison
+
+Use the [disposable test stack](PHASE0.md#run-the-explicit-postgresql-gate) on a staging runner. Run the same harness with `--postgres` for Phase 5 (`782d977`) and the release candidate. For Phase 5, copy both `backend/tests/benchmark_refactor.py` and `backend/tests/integration/migrated_postgres.py` from the candidate into a separate checkout. Each invocation validates the test URL, migrates a unique schema, seeds the same synthetic records and cleans up that schema. The API listens on an ephemeral loopback port.
+
+After building each frontend with `--manifest` and installing the backend test lock, run from each checkout's `backend/` directory.
+
+```sh
+TEST_DATABASE_URL=postgresql+psycopg://ken_test:ken_test@127.0.0.1:55432/ken_memorial_test \
+  python -m tests.benchmark_refactor --dist ../frontend/dist --postgres
+```
+
+Alternate the two checkouts for three runs each. Save their four route body hashes, query counts, result widths, p50 and p95. Confirm equal body hashes and one query per endpoint in both revisions. Compare the timings before accepting a release latency claim. The staging comparison remains an open release check.
 
 ## Verification and release
 
@@ -58,6 +71,6 @@ Every response body matched byte for byte across the six runs. Public list and d
 | Chromium | Local preview starts. The four desktop/mobile cases stop before page execution when Chromium's Mach port registration is denied. |
 | Docker images and deployment preview | CI and deployed verification remain open |
 
-The backend needs migration `0010_ai_index_revision` and the [Phase 5 production secrets](PHASE5.md#configuration-and-admin-sign-in). Before releasing, verify the candidate on disposable PostgreSQL and run the browser and image jobs. Rehearse admin sign-in with the intended hash and confirm both direct routes load from the frontend deployment root. The repository includes Vercel SPA routing and a Docker image. Deployment account settings and the live database revision remain unverified.
+The backend needs migration `0010_ai_index_revision` and the [Phase 5 production secrets](PHASE5.md#configuration-and-admin-sign-in). Before releasing, run the disposable PostgreSQL suite, PostgreSQL staging comparison, browser checks and image jobs. Rehearse admin sign-in with the intended hash and confirm both direct routes load from the frontend deployment root. The repository includes Vercel SPA routing and a Docker image. Deployment account settings and the live database revision remain unverified.
 
 The cleanup, SQL projection and route splitting are separate commits. Each can be reverted independently. Keep the Phase 4 migration and Phase 5 credential recovery instructions with any earlier compatible application release. Follow the [disposable test runbook](PHASE0.md#run-the-explicit-postgresql-gate) and [Phase 5 rollout](PHASE5.md#rollout-and-recovery) for the remaining validations.

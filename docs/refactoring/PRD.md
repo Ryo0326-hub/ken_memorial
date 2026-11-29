@@ -204,7 +204,7 @@ See [the Phase 6 handover](PHASE6.md) for the acceptance evidence and remaining 
 
 - [ ] All RF requirements have implementation evidence or an explicitly accepted deferral.
 - [ ] Existing correct UI/API/data behavior is preserved; intended bug fixes are called out separately.
-- [x] Negative privacy, auth, cancellation, and transaction tests pass.
+- [x] Offline privacy, auth, cancellation and transaction tests pass.
 - [ ] SQLite unit tests and PostgreSQL-specific checks both pass.
 - [x] No direct persistence in routes; no page-specific networking in the app shell.
 - [x] Documentation follows the agreed purposeful-comment policy.
