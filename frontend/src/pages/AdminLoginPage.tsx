@@ -40,7 +40,6 @@ export function AdminLoginPage({
     <section className="content-panel reveal">
       <div className="section-head">
         <h2>Admin Login</h2>
-        <p>Restricted access</p>
       </div>
 
       <form className="tribute-form" onSubmit={handleLogin}>

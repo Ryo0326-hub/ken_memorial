@@ -31,7 +31,7 @@ export function ChatNotice({ notice, acceptNotice, onNavigate }: { notice: strin
             onClick={() => onNavigate("/guidelines")}
             icon={<img src="/action-icons/read-how-it-works.png" alt="" className="action-button__icon" />}
           >
-            Read how this works
+            Read the guidelines
           </ParticleButton>
         </div>
       </div>

@@ -12,11 +12,11 @@ it("recovers navigation when a deferred page failed to download", async () => {
   const user = userEvent.setup();
   render(<App />);
 
-  expect(screen.getByRole("status")).toHaveTextContent("Loading page");
+  expect(screen.getByRole("status")).toHaveTextContent("Opening the memory guide");
   expect(await screen.findByRole("alert")).toHaveTextContent("This page couldn’t load");
   expect(screen.getByRole("button", { name: "Reload page" })).toBeVisible();
 
   await user.click(screen.getByRole("link", { name: "Guidelines" }));
-  expect(screen.getByRole("heading", { name: "How Ask About Ken works" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Memorial Guidelines" })).toBeVisible();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

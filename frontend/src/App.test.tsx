@@ -43,11 +43,15 @@ describe("existing memorial experience", () => {
     await user.click(screen.getByRole("link", { name: "Send Message" }));
     expect(window.location.pathname).toBe("/submit");
     expect(screen.getByRole("checkbox", { name: /Optional: allow AI/ })).not.toBeChecked();
+    const pens = within(screen.getByRole("radiogroup", { name: "Pen style" }));
+    expect(pens.getByRole("button", { name: "Classic Pen", pressed: true })).toBeVisible();
+    await user.click(pens.getByRole("button", { name: "Marker" }));
+    expect(pens.getByRole("button", { name: "Fountain Pen" })).toBeVisible();
     await user.selectOptions(screen.getByLabelText("Display Preference"), "anonymous");
     await user.type(screen.getByPlaceholderText("Anything…"), "A synthetic message shared by a friend.");
     await user.click(screen.getByRole("button", { name: "Submit tribute" }));
     expect(await screen.findByText(/awaiting moderation/)).toBeVisible();
-    expect(submitted).toMatchObject({ type: "message", display_mode: "anonymous", submitted_name: null, ai_consent: false, paper_theme: "plain", decorations: [] });
+    expect(submitted).toMatchObject({ type: "message", display_mode: "anonymous", submitted_name: null, ai_consent: false, pen_style: "marker", paper_theme: "plain", decorations: [] });
   });
 
   it("displays server validation errors without losing the draft", async () => {
@@ -71,6 +75,7 @@ describe("existing memorial experience", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/admin/login"));
     expect(localStorage.getItem("ken_admin_token")).toBeNull();
     expect(screen.getByRole("heading", { name: /Admin Login/i })).toBeVisible();
+    expect(screen.queryByText(/Restricted access/i)).not.toBeInTheDocument();
   });
 });
 
@@ -186,7 +191,10 @@ it("supports history navigation, trailing slashes and the unknown-route page", a
   mockApi(url => url.pathname === "/api/tributes" ? jsonResponse([]) : undefined);
   const user = userEvent.setup();
   render(<App />);
-  expect(screen.getByRole("heading", { name: "How Ask About Ken works" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Memorial Guidelines", level: 1 })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Sharing a tribute" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Names and privacy" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Chat and reports" })).toBeVisible();
   await user.click(screen.getByRole("link", { name: "Send Message" }));
   expect(screen.getByRole("heading", { name: "Leave a Message" })).toBeVisible();
   act(() => { window.history.pushState({}, "", "/not-a-route"); window.dispatchEvent(new PopStateEvent("popstate")); });
@@ -313,7 +321,7 @@ it("cancels the companion governance request when the other load fails", async (
   expect(await screen.findByText("Synthetic governance failure")).toBeVisible();
   await user.click(screen.getByRole("link", { name: "Guidelines" }));
   await act(async () => pending.resolve(jsonResponse({ detail: "Expired response" }, 401)));
-  expect(screen.getByRole("heading", { name: "How Ask About Ken works" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Memorial Guidelines" })).toBeVisible();
   expect(localStorage.getItem("ken_admin_token")).toBe("synthetic-admin-token");
   expect(signal?.aborted).toBe(true);
 });

@@ -23,10 +23,19 @@
   padding: 0.85rem;
 }
 
-.guide-list {
-  margin: 1rem 0 0;
-  padding-left: 1.1rem;
-  color: var(--muted);
+.guidelines-page {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: clamp(1.2rem, 4vw, 2rem);
+}
+
+.guidelines-page h2 {
+  margin: 1.35rem 0 0.35rem;
+  font-size: 1.25rem;
+}
+
+.guidelines-page p {
+  margin: 0;
   line-height: 1.65;
 }
 
