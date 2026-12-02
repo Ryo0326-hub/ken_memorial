@@ -27,8 +27,8 @@ export function KenChatPage({ onNavigate }: { onNavigate: (path: string) => void
       </div>
 
       {loading ? (
-        <p className="chat-connection-status" role="status" aria-live="polite">
-          <ChatLoadingIndicator label="Connecting to the memory guide" />
+        <p className="chat-connection-status" role="status">
+          <ChatLoadingIndicator label="Connecting to the memory guide…" />
         </p>
       ) : null}
 
@@ -62,7 +62,7 @@ export function KenChatPage({ onNavigate }: { onNavigate: (path: string) => void
           ) : (
             <>
               <div className="chat-context-row chat-context-row--guide">
-                <button className="how-link" type="button" onClick={() => onNavigate("/guidelines")}>How this works</button>
+                <button className="how-link" type="button" onClick={() => onNavigate("/guidelines")}>Memorial guidelines</button>
               </div>
 
               {turns.length === 0 ? (

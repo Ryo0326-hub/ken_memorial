@@ -8,10 +8,10 @@ export const NOTE_COLORS: Array<{ value: WallNoteColor; label: string; className
   { value: "lavender", label: "Lavender", className: "note-lavender" }
 ];
 export const LOADING_TRIBUTE_PLACEHOLDERS: WallNoteColor[] = ["mint", "sky", "lavender", "mint", "sky", "lavender"];
-export const PEN_STYLES: Array<{ value: WallPenStyle; label: string; className: string; preview: string }> = [
-  { value: "classic", label: "Classic Pen", className: "pen-classic", preview: "Steady handwriting" },
-  { value: "marker", label: "Marker", className: "pen-marker", preview: "Bold strokes" },
-  { value: "fountain", label: "Fountain Pen", className: "pen-fountain", preview: "Elegant flow" }
+export const PEN_STYLES: Array<{ value: WallPenStyle; label: string; className: string }> = [
+  { value: "classic", label: "Classic Pen", className: "pen-classic" },
+  { value: "marker", label: "Marker", className: "pen-marker" },
+  { value: "fountain", label: "Fountain Pen", className: "pen-fountain" }
 ];
 
 export function toStickyNoteStyle(value: WallNoteColor): CSSProperties {

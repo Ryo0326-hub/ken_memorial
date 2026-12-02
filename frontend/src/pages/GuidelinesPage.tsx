@@ -1,36 +1,40 @@
-/** Static explanation of the memorial guide and its consent policy. */
+/** Explain how tributes, chat and reports are handled. */
 
 export function GuidelinesPage() {
   return (
-    <section className="content-panel reveal">
-      <h2>How Ask About Ken works</h2>
+    <section className="content-panel reveal guidelines-page">
+      <h1>Memorial Guidelines</h1>
       <p className="lede">
-        Ask About Ken is an AI-assisted memorial guide. It answers questions about Ken, but it is
-        not Ken and is not a way to communicate with him.
+        This is a place to remember Ken and share memories with care.
       </p>
-      <h3>What this is</h3>
-      <ul className="guide-list">
-        <li>A warm, third-person guide for learning about Ken from approved sources.</li>
-        <li>It may be mistaken and cannot know Ken's private thoughts or present-day views.</li>
-      </ul>
-      <h3>How answers are made</h3>
-      <ul className="guide-list">
-        <li>Replies use a Ryo-approved Ken Profile and selected, consented tribute memories.</li>
-        <li>Every reply shows whether it used the profile, shared memories, both, or insufficient information.</li>
-        <li>Individual stories are presented as recollections, and the guide says when sources are missing or differ.</li>
-      </ul>
-      <h3>What it will not do</h3>
-      <ul className="guide-list">
-        <li>It will not imitate Ken, create a message from him, or predict what he would think today.</li>
-        <li>It will not claim afterlife contact, reveal private sources, or browse the web for information about Ken.</li>
-        <li>A memory typed into chat is not treated as verified; please submit it through the tribute form instead.</li>
-      </ul>
-      <h3>Privacy and consent</h3>
-      <ul className="guide-list">
-        <li>Your question and up to eight recent turns, filtered profile information, and retrieved sanitized excerpts are sent to OpenAI to create a reply. Photos are not used.</li>
-        <li>The app uses <code>store=false</code> and does not save routine chat transcripts. A reported exchange is stored only when you explicitly choose to attach it.</li>
-        <li>Allowing a tribute to support answers is optional and separate from publishing it. Contributors can ask Ryo to stop AI use later.</li>
-      </ul>
+
+      <h2>Sharing a tribute</h2>
+      <p>
+        Share memories and photos you have permission to post. Leave out private details about
+        other people. We review submissions before publishing and may decline or hide posts that
+        are harmful or invade someone’s privacy.
+      </p>
+
+      <h2>Names and privacy</h2>
+      <p>
+        Published tributes are public. You can use a display name or post as Anonymous.
+        Administrators can review submissions, and details in a message or photo may still identify you.
+        Contact Ryo, the site administrator, to request a correction, removal, or withdrawal of AI permission.
+      </p>
+
+      <h2>Ask About Ken</h2>
+      <p>
+        This AI guide uses an approved profile and selected memories. Its replies can be wrong
+        and do not speak for Ken. Your tribute can be used in chat if you give separate permission
+        and it passes review. OpenAI may process approved tribute text, and replies may include short excerpts.
+      </p>
+
+      <h2>Chat and reports</h2>
+      <p>
+        To make a reply, OpenAI may receive your question, up to eight recent chat messages, and
+        relevant approved material. Keep private details out of chat. Chat history is kept in your
+        browser tab. The site saves reports for review and includes the exchange only if you attach it.
+      </p>
     </section>
   );
 }

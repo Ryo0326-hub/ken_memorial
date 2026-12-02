@@ -9,7 +9,9 @@ it("requires the versioned disclosure before exposing the composer", async () =>
   mockApi(url => url.pathname === "/api/ai-chat/config" ? jsonResponse(chatConfig) : undefined);
   const user = userEvent.setup();
   render(<KenChatPage onNavigate={vi.fn()} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Connecting to the memory guide");
   expect(await screen.findByRole("dialog", { name: "Before we begin" })).toBeVisible();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: "Ask the AI memory guide about Ken" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: /I understand/ }));
   expect(screen.getByRole("textbox", { name: "Ask the AI memory guide about Ken" })).toBeVisible();
@@ -91,9 +93,11 @@ it("passes a cancellation signal through the chat transport", async () => {
   render(<KenChatPage onNavigate={vi.fn()} />);
   await user.type(await screen.findByRole("textbox", { name: "Ask the AI memory guide about Ken" }), "A synthetic question");
   await user.click(screen.getByRole("button", { name: "Send message" }));
+  expect(screen.getByRole("status")).toHaveTextContent("Preparing a reply");
   await user.click(await screen.findByRole("button", { name: "Cancel" }));
   expect(signal?.aborted).toBe(true);
   await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument());
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Try that message again" })).not.toBeInTheDocument();
 });
 

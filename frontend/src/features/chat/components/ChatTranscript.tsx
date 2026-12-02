@@ -21,14 +21,14 @@ export function ChatTranscript({ turns, streamStatus, feedbackSent, isRatingPend
       {turns.map((turn) => (
         <article
           key={turn.id}
-          className={`chat-message chat-message--${turn.role}${turn.pending ? " chat-message--pending" : ""}`}
+          className={`chat-message chat-message--${turn.role}`}
         >
           <span className="chat-message-label">{turn.role === "user" ? "You" : "AI memory guide"}</span>
           {turn.content ? <p>{turn.content}</p> : null}
           {turn.pending && !turn.content ? (
-            <p className="chat-stream-status" role="status">
+            <p role="status">
               <ChatLoadingIndicator
-                label={(streamStatus || "Starting...").replace(/\.{3}$/, "")}
+                label={streamStatus || "Preparing a reply…"}
               />
             </p>
           ) : null}

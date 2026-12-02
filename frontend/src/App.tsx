@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { useNavigation } from "@/app/navigation";
 import { SiteLayout } from "@/components/SiteLayout";
 import { useAdminSession } from "@/features/admin/useAdminSession";
+import { ChatLoadingIndicator } from "@/features/chat/components/ChatLoadingIndicator";
 import { AdminLoginPage } from "@/pages/AdminLoginPage";
 import { GuidelinesPage } from "@/pages/GuidelinesPage";
 import { HomePage } from "@/pages/HomePage";
@@ -58,7 +59,16 @@ export function App() {
 
   return (
     <SiteLayout path={path} navigate={navigate}>
-      <Suspense fallback={<p className="status" role="status">Loading page…</p>}>
+      <Suspense fallback={path === "/chat" ? (
+        <section className="content-panel chat-page">
+          <div className="chat-heading">
+            <h1 className="chat-title">Ask About Ken</h1>
+          </div>
+          <p className="chat-connection-status" role="status">
+            <ChatLoadingIndicator label="Opening the memory guide…" />
+          </p>
+        </section>
+      ) : <p className="status" role="status">Loading page…</p>}>
         {renderPage()}
       </Suspense>
     </SiteLayout>

@@ -42,7 +42,6 @@ export function NoteStylePicker({ color, penStyle, onColor, onPen }: {
               aria-pressed={penStyle === pen.value}
             >
               <strong>{pen.label}</strong>
-              <span>{pen.preview}</span>
             </button>
           ))}
         </div>

@@ -127,7 +127,7 @@ export function useKenChat() {
     setError("");
     setRetryMessage("");
     setSending(true);
-    setStreamStatus("Starting...");
+    setStreamStatus("");
     try {
       const response = await streamChatMessage({ session_id: getSessionId(), message, history }, signal);
       if (!isCurrent()) return;
