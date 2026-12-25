@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.ai import PersonaProfileModel
 from app.schemas.chat import AI_MEMORIAL_NOTICE, ChatConfig, ChatMessageRequest, ChatMessageResponse
 from app.services.ai.chat import create_chat_response
 from app.services.ai.gateway import ChatGatewayFactory
@@ -52,28 +51,32 @@ def chat_config(db: Session) -> ChatConfig:
     )
 
 
-def _admit_chat(db: Session, payload: ChatMessageRequest, client_host: str) -> tuple[PersonaProfileModel, str]:
+def _admit_chat(db: Session, payload: ChatMessageRequest, client_host: str) -> tuple[str, str]:
     """Check readiness and commit rate events before either answer delivery mode."""
-    active = get_active_persona(db)
     if not settings.ai_chat_enabled:
         raise UnavailableError("The memory guide is resting right now. Please visit the tribute wall.")
+    active = get_active_persona(db)
     if not active or not settings.openai_api_key or not settings.ai_safety_hmac_secret:
         raise UnavailableError("The memory guide is not ready yet.")
+    # The rate-limit commit expires ORM objects. Reading active.id afterwards
+    # would open a second transaction for the lifetime of the response stream.
+    persona_id = active.id
     try:
         safety_identifier = enforce_rate_limit(db, payload.session_id, client_host)
     except RateLimitExceeded as exc:
         raise RateLimitedError(
             "Let's pause here for a little while. The memory guide has reached its message limit."
         ) from exc
-    return active, safety_identifier
+    return persona_id, safety_identifier
 
 
 def answer_chat(
     db: Session, payload: ChatMessageRequest, client_host: str, gateway_factory: ChatGatewayFactory
 ) -> ChatMessageResponse:
     """Admit and generate a fully checked JSON answer; hide unexpected provider errors."""
-    persona, identifier = _admit_chat(db, payload, client_host)
+    persona_id, identifier = _admit_chat(db, payload, client_host)
     try:
+        persona = require_persona(db, persona_id)
         return create_chat_response(db, payload, persona, identifier, gateway_factory)
     except ServiceError:
         raise
@@ -83,8 +86,8 @@ def answer_chat(
 
 def prepare_stream_reply(db: Session, payload: ChatMessageRequest, client_host: str) -> PreparedStreamReply:
     """Complete admission before HTTP streaming headers are sent."""
-    persona, identifier = _admit_chat(db, payload, client_host)
-    return PreparedStreamReply(persona.id, payload, identifier)
+    persona_id, identifier = _admit_chat(db, payload, client_host)
+    return PreparedStreamReply(persona_id, payload, identifier)
 
 
 def complete_stream_reply(

@@ -6,6 +6,9 @@ import type {
   ModerationAction, ModerationFilter, PersonaDraft, PersonaProfileDto,
 } from "./types";
 
+// Admin records include the full attachment for review.
+export const MODERATION_PAGE_SIZE = 10;
+
 export function loginAdmin(payload: AdminLoginRequest, signal?: AbortSignal): Promise<AdminLoginResponse> {
   return requestJson("/api/admin/login", { method: "POST", json: payload, signal, fallback: "Login failed" });
 }
@@ -17,9 +20,10 @@ export function createAdminApi(token: string, onUnauthorized: () => void) {
   const personaPath = (id: string) => `/api/admin/ai/personas/${encodeURIComponent(id)}`;
 
   return {
-    async listTributes(status: ModerationFilter, signal?: AbortSignal): Promise<AdminTributeDto[]> {
-      const query = status === "all" ? "" : `?status=${status}`;
-      const records = await requestJson<TributePayload<AdminTributeDto>[]>(`/api/admin/tributes${query}`, {
+    async listTributes(status: ModerationFilter, signal?: AbortSignal, page = 1): Promise<AdminTributeDto[]> {
+      const query = new URLSearchParams({ page: String(page), page_size: String(MODERATION_PAGE_SIZE) });
+      if (status !== "all") query.set("status", status);
+      const records = await requestJson<TributePayload<AdminTributeDto>[]>(`/api/admin/tributes?${query}`, {
         auth, signal, fallback: "Failed to load admin tributes",
       });
       return records.map(normalizeTributePayload);

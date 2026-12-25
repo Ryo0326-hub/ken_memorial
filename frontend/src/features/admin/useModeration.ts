@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AdminTributeDto } from "@/features/tributes/types";
-import { createAdminApi } from "./api";
+import { createAdminApi, MODERATION_PAGE_SIZE } from "./api";
 import { makePatchForm, toModerationPatch, type AdminPatchForm } from "./moderationForm";
 import type { MemoryAction, ModerationAction, ModerationFilter } from "./types";
 
@@ -9,6 +9,7 @@ export function useModeration(token: string, onUnauthorized: () => void) {
   const api = useMemo(() => createAdminApi(token, onUnauthorized), [token, onUnauthorized]);
   const [statusFilter, setFilter] = useState<ModerationFilter>("pending");
   const filter = useRef<ModerationFilter>("pending");
+  const [page, setPage] = useState(1);
   const [tributes, setTributes] = useState<AdminTributeDto[]>([]);
   const [selectedTribute, setSelectedTribute] = useState<AdminTributeDto | null>(null);
   const [patchForm, setPatchForm] = useState<AdminPatchForm | null>(null);
@@ -34,17 +35,21 @@ export function useModeration(token: string, onUnauthorized: () => void) {
     setLoading(true);
     setError("");
     try {
-      const data = await api.listTributes(status, controller.signal);
+      const data = await api.listTributes(status, controller.signal, page);
       if (controller.signal.aborted) return;
       setTributes(data);
       selectTribute(data[0] ?? null);
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Unexpected error");
+      if (!controller.signal.aborted) {
+        setTributes([]);
+        selectTribute(null);
+        setError(failure instanceof Error ? failure.message : "Unexpected error");
+      }
     } finally {
       if (!controller.signal.aborted) setLoading(false);
       if (query.current === controller) query.current = null;
     }
-  }, [api, token, selectTribute]);
+  }, [api, token, selectTribute, page]);
 
   useEffect(() => {
     active.current = true;
@@ -59,6 +64,7 @@ export function useModeration(token: string, onUnauthorized: () => void) {
     if (status === filter.current) return;
     filter.current = status;
     query.current?.abort();
+    setPage(1);
     setFilter(status);
   }
 
@@ -98,6 +104,7 @@ export function useModeration(token: string, onUnauthorized: () => void) {
     await runCommand(() => api.updateMemory(selectedTribute.id, action, patchForm.ai_redacted_content));
   }
 
-  return { statusFilter, setStatusFilter, tributes, selectedTribute, selectTribute, patchForm, setPatchForm,
+  return { page, setPage, hasNext: tributes.length === MODERATION_PAGE_SIZE,
+    statusFilter, setStatusFilter, tributes, selectedTribute, selectTribute, patchForm, setPatchForm,
     error, loading, saving, runQuickAction, savePatch, runAiAction };
 }

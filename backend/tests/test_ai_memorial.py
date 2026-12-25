@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -233,8 +233,10 @@ def test_retrieval_excludes_hidden_private_and_nonconsented_sources(session_fact
             )
         db.commit()
 
+        db.expunge_all()
         results = retrieve_memories(db, [1.0] + [0.0] * 1535)
         assert [item.tribute.title for item in results] == ["Eligible"]
+        assert {"image_data_url", "submitted_name", "content"} <= inspect(results[0].tribute).unloaded
 
 
 def test_chat_validates_model_sources_and_records_only_metadata(session_factory) -> None:

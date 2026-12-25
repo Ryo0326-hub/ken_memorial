@@ -5,21 +5,35 @@ import { KenChatPage } from "./KenChatPage";
 import { deferred } from "../test/deferred";
 import { chatConfig, jsonResponse, mockApi } from "../test/api";
 
-it("requires the versioned disclosure before exposing the composer", async () => {
+it("opens directly into chat without requiring or recording an acknowledgement", async () => {
   mockApi(url => url.pathname === "/api/ai-chat/config" ? jsonResponse(chatConfig) : undefined);
-  const user = userEvent.setup();
   render(<KenChatPage onNavigate={vi.fn()} />);
   expect(screen.getByRole("status")).toHaveTextContent("Connecting to the memory guide");
-  expect(await screen.findByRole("dialog", { name: "Before we begin" })).toBeVisible();
+  expect(await screen.findByRole("textbox", { name: "Ask the AI memory guide about Ken" })).toBeVisible();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  expect(screen.queryByRole("textbox", { name: "Ask the AI memory guide about Ken" })).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: /I understand/ }));
-  expect(screen.getByRole("textbox", { name: "Ask the AI memory guide about Ken" })).toBeVisible();
-  expect(localStorage.getItem("ken_ask_about_notice_phase0-test-notice")).toBe("accepted");
+  expect(localStorage.length).toBe(0);
+});
+
+it("retries a failed request without including the question twice", async () => {
+  const attempts: unknown[] = [];
+  mockApi((url, init) => {
+    if (url.pathname === "/api/ai-chat/config") return jsonResponse(chatConfig);
+    attempts.push(JSON.parse(String(init.body)));
+    if (attempts.length === 1) return jsonResponse({ detail: "Temporary problem" }, 503);
+    return new Response('{"type":"delta","text":"A reply"}\n{"type":"final","request_id":"retry-id","grounding_mode":"profile","sources":[]}\n');
+  });
+  const user = userEvent.setup();
+  render(<KenChatPage onNavigate={vi.fn()} />);
+  await user.type(await screen.findByRole("textbox"), "A question");
+  await user.click(screen.getByRole("button", { name: "Send message" }));
+  await user.click(await screen.findByRole("button", { name: "Try that message again" }));
+  expect(await screen.findByText("A reply")).toBeVisible();
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect(screen.getAllByText("A question")).toHaveLength(1);
 });
 
 it("shows the resting state instead of accepting questions when disabled", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   mockApi(url => url.pathname === "/api/ai-chat/config" ? jsonResponse({ ...chatConfig, enabled: false }) : undefined);
   render(<KenChatPage onNavigate={vi.fn()} />);
   expect(await screen.findByRole("heading", { name: /resting right now/ })).toBeVisible();
@@ -27,7 +41,6 @@ it("shows the resting state instead of accepting questions when disabled", async
 });
 
 it("decodes split NDJSON records, shows sources, and clears session history on start over", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   const source = { tribute_id: "source-1", title: "Synthetic track memory", author_label: "Anonymous", snippet: "A synthetic memory about track." };
   const events = [
     { type: "status", message: "Preparing" },
@@ -65,7 +78,6 @@ it("decodes split NDJSON records, shows sources, and clears session history on s
 });
 
 it("shows a useful validation error from the streaming endpoint and permits retry", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   mockApi(url => {
     if (url.pathname === "/api/ai-chat/config") return jsonResponse(chatConfig);
     if (url.pathname === "/api/ai-chat/messages/stream") return jsonResponse({ detail: [{ msg: "Test question rejected" }] }, 422);
@@ -79,7 +91,6 @@ it("shows a useful validation error from the streaming endpoint and permits retr
 });
 
 it("passes a cancellation signal through the chat transport", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   let signal: AbortSignal | null | undefined;
   mockApi((url, init) => {
     if (url.pathname === "/api/ai-chat/config") return jsonResponse(chatConfig);
@@ -102,7 +113,6 @@ it("passes a cancellation signal through the chat transport", async () => {
 });
 
 it.each([false, true])("only attaches chat text to a report when explicitly selected (%s)", async attach => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   sessionStorage.setItem("ken_ask_about_chat_v2", JSON.stringify([
     { id: "user-1", role: "user", content: "Synthetic question" },
     { id: "assistant-1", role: "assistant", content: "Synthetic answer", request_id: "request-1", grounding_mode: "profile" },
@@ -129,7 +139,6 @@ it.each([false, true])("only attaches chat text to a report when explicitly sele
 
 
 it("ignores an old request ending after start over and a new message", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   const old = deferred<Response>();
   const current = deferred<Response>();
   let calls = 0;
@@ -156,7 +165,6 @@ it("ignores an old request ending after start over and a new message", async () 
 });
 
 it("does not commit a malformed final record to the transcript", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   mockApi(url => {
     if (url.pathname === "/api/ai-chat/config") return jsonResponse(chatConfig);
     if (url.pathname === "/api/ai-chat/messages/stream") return new Response('{"type":"delta","text":"Incomplete synthetic answer"}\n{"type":"final","request_id":"bad-id"}\n');
@@ -171,7 +179,6 @@ it("does not commit a malformed final record to the transcript", async () => {
 });
 
 it("requires fresh attachment consent when reopening a cancelled report", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   sessionStorage.setItem("ken_ask_about_chat_v2", JSON.stringify([
     { id: "u", role: "user", content: "Synthetic question" },
     { id: "a", role: "assistant", content: "Synthetic answer", request_id: "request-1", grounding_mode: "profile" },
@@ -187,7 +194,6 @@ it("requires fresh attachment consent when reopening a cancelled report", async 
 });
 
 it("removes partial text and offers retry when the stream has no final record", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   mockApi(url => {
     if (url.pathname === "/api/ai-chat/config") return jsonResponse(chatConfig);
     if (url.pathname === "/api/ai-chat/messages/stream") return new Response('{"type":"delta","text":"Unfinished synthetic text"}\n');
@@ -202,7 +208,6 @@ it("removes partial text and offers retry when the stream has no final record", 
 });
 
 it("does not accidentally submit report comments or text when rating an answer", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   sessionStorage.setItem("ken_ask_about_chat_v2", JSON.stringify([
     { id: "u", role: "user", content: "Synthetic question" },
     { id: "a", role: "assistant", content: "Synthetic answer", request_id: "request-1", grounding_mode: "profile" },
@@ -223,7 +228,6 @@ it("does not accidentally submit report comments or text when rating an answer",
 });
 
 it("does not let late feedback completion close a report in the new conversation", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   sessionStorage.setItem("ken_ask_about_chat_v2", JSON.stringify([
     { id: "u", role: "user", content: "Synthetic question" },
     { id: "a", role: "assistant", content: "Synthetic answer", request_id: "old-request", grounding_mode: "profile" },
@@ -249,7 +253,6 @@ it("does not let late feedback completion close a report in the new conversation
 });
 
 it.each([false, true])("preserves word reveal pacing according to reduced motion (%s)", async reducedMotion => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
     matches: reducedMotion && query.includes("prefers-reduced-motion"), media: query,
     onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
@@ -269,7 +272,6 @@ it.each([false, true])("preserves word reveal pacing according to reduced motion
 });
 
 it("allows a distinct report while a rating is pending and keeps the report draft until its own completion", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   sessionStorage.setItem("ken_ask_about_chat_v2", JSON.stringify([
     { id: "u", role: "user", content: "Synthetic question" },
     { id: "a", role: "assistant", content: "Synthetic answer", request_id: "request-1", grounding_mode: "profile" },
@@ -303,7 +305,6 @@ it("allows a distinct report while a rating is pending and keeps the report draf
 
 
 it("does not reset the current report draft when its open button is clicked again", async () => {
-  localStorage.setItem("ken_ask_about_notice_phase0-test-notice", "accepted");
   sessionStorage.setItem("ken_ask_about_chat_v2", JSON.stringify([
     { id: "u", role: "user", content: "Synthetic question" },
     { id: "a", role: "assistant", content: "Synthetic answer", request_id: "request-1", grounding_mode: "profile" },
@@ -317,4 +318,37 @@ it("does not reset the current report draft when its open button is clicked agai
   await user.click(screen.getByRole("button", { name: "Report this conversation" }));
   expect(screen.getByLabelText("What felt wrong? (optional)")).toHaveValue("Synthetic draft");
   expect(screen.getByRole("checkbox", { name: /Attach the related message/ })).toBeChecked();
+});
+
+it("finishes the stream without a browser timer when the tab becomes hidden mid-reveal", async () => {
+  const user = userEvent.setup();
+  const response = deferred<Response>();
+  mockApi(url => {
+    if (url.pathname === "/api/ai-chat/config") return jsonResponse(chatConfig);
+    if (url.pathname === "/api/ai-chat/messages/stream") return response.promise;
+  });
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
+  render(<KenChatPage onNavigate={vi.fn()} />);
+  await user.type(await screen.findByRole("textbox"), "A question");
+  await user.click(screen.getByRole("button", { name: "Send message" }));
+  vi.useFakeTimers();
+  try {
+    await act(async () => response.resolve(new Response([
+      JSON.stringify({ type: "delta", text: "First " }),
+      JSON.stringify({ type: "delta", text: "second" }),
+      JSON.stringify({ type: "final", request_id: "hidden-id", grounding_mode: "profile", sources: [] }),
+    ].join("\n"))));
+    expect(screen.getByText("First")).toBeVisible();
+    hidden.mockReturnValue(true);
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(sessionStorage.getItem("ken_ask_about_chat_v2")).toContain("hidden-id");
+    hidden.mockReturnValue(false);
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(screen.getByText("First second")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+    hidden.mockRestore();
+  }
 });

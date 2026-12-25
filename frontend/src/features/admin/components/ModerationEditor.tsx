@@ -18,53 +18,18 @@ export function ModerationEditor({ selectedTribute, patchForm, setPatchForm, sav
       <p className="card-meta">ID: {selectedTribute.id}</p>
 
       <div className="field-grid">
-        <label>
-          Title
-          <input
-            value={patchForm.title}
-            onChange={(event) =>
-              setPatchForm((prev) => (prev ? { ...prev, title: event.target.value } : prev))
-            }
-          />
-        </label>
-
-        <label>
-          Relationship To Ken
-          <input
-            value={patchForm.relationship_to_ken}
-            onChange={(event) =>
-              setPatchForm((prev) =>
-                prev ? { ...prev, relationship_to_ken: event.target.value } : prev
-              )
-            }
-          />
-        </label>
-
-        <label>
-          Year Tag
-          <input
-            type="number"
-            value={patchForm.year_tag}
-            onChange={(event) =>
-              setPatchForm((prev) => (prev ? { ...prev, year_tag: event.target.value } : prev))
-            }
-            min={2000}
-            max={2100}
-          />
-        </label>
-
-        <label>
-          Occasion Date
-          <input
-            type="date"
-            value={patchForm.occasion_date}
-            onChange={(event) =>
-              setPatchForm((prev) =>
-                prev ? { ...prev, occasion_date: event.target.value } : prev
-              )
-            }
-          />
-        </label>
+        {selectedTribute.type === "message" ? (
+          <label>
+            Title
+            <input
+              value={patchForm.title}
+              maxLength={140}
+              onChange={(event) =>
+                setPatchForm((prev) => (prev ? { ...prev, title: event.target.value } : prev))
+              }
+            />
+          </label>
+        ) : null}
 
         <label>
           Visibility
@@ -113,9 +78,11 @@ export function ModerationEditor({ selectedTribute, patchForm, setPatchForm, sav
       </div>
 
       <label>
-        Content
+        Message
         <textarea
           value={patchForm.content}
+          minLength={10}
+          maxLength={selectedTribute.type === "message" ? 1500 : 5000}
           onChange={(event) =>
             setPatchForm((prev) => (prev ? { ...prev, content: event.target.value } : prev))
           }

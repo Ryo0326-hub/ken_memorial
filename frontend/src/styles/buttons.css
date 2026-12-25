@@ -226,15 +226,6 @@
   height: 31px;
 }
 
-.chat-notice-action .particle-button__icon {
-  order: -1;
-}
-
-.chat-notice-action .action-button__icon {
-  width: 31px;
-  height: 31px;
-}
-
 .particle-button-shell {
   position: relative;
   display: inline-flex;

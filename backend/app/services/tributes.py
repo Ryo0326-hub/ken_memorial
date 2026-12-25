@@ -25,6 +25,8 @@ from app.services.errors import BadRequestError, ConflictError
 
 def create_submission(db: Session, payload: SubmissionCreate) -> TributeModel:
     """Create a pending submission and commit its existing consent metadata."""
+    if len(payload.content.strip()) < 10:
+        raise BadRequestError("Please write at least 10 characters in your message.")
     if payload.display_mode == DisplayMode.named and not (payload.submitted_name or "").strip():
         raise BadRequestError("submitted_name is required for named submissions")
     if payload.display_mode == DisplayMode.anonymous:
@@ -120,7 +122,10 @@ def apply_status(tribute: TributeModel, status: TributeStatus) -> None:
 def apply_admin_patch(tribute: TributeModel, payload: AdminTributePatch) -> None:
     """Apply validated field edits before the service stages database changes."""
     candidate_content = payload.content.strip() if payload.content is not None else tribute.content
-    candidate_title = payload.title if payload.title is not None else tribute.title
+    supplied = payload.model_fields_set
+    if "content" in supplied and (payload.content is None or len(candidate_content) < 10):
+        raise ConflictError("Tribute content must be at least 10 characters.")
+    candidate_title = payload.title if "title" in supplied else tribute.title
     candidate_theme = payload.paper_theme or tribute.paper_theme
     candidate_decorations = (
         [item.model_dump(mode="json") for item in payload.decorations]
@@ -147,27 +152,26 @@ def apply_admin_patch(tribute: TributeModel, payload: AdminTributePatch) -> None
     ):
         raise ConflictError("Use Include & index to include an excluded tribute")
 
-    if payload.title is not None:
-        tribute.title = payload.title.strip() or None
+    if "title" in supplied:
+        tribute.title = (payload.title or "").strip() or None
     if payload.content is not None:
         tribute.content = payload.content.strip()
-    if payload.relationship_to_ken is not None:
-        tribute.relationship_to_ken = payload.relationship_to_ken.strip() or None
-    if payload.year_tag is not None:
+    if "relationship_to_ken" in supplied:
+        tribute.relationship_to_ken = (payload.relationship_to_ken or "").strip() or None
+    if "year_tag" in supplied:
         tribute.year_tag = payload.year_tag
 
-    # `occasion_date` needs explicit update even when null is intended.
-    if "occasion_date" in payload.model_fields_set:
+    if "occasion_date" in supplied:
         tribute.occasion_date = payload.occasion_date
-    if "image_data_url" in payload.model_fields_set:
+    if "image_data_url" in supplied:
         tribute.image_data_url = payload.image_data_url
     if payload.paper_theme is not None:
         tribute.paper_theme = payload.paper_theme
     if payload.decorations is not None:
         tribute.decorations = [item.model_dump(mode="json") for item in payload.decorations]
 
-    if payload.moderation_notes is not None:
-        tribute.moderation_notes = payload.moderation_notes.strip() or None
+    if "moderation_notes" in supplied:
+        tribute.moderation_notes = (payload.moderation_notes or "").strip() or None
     if payload.visibility is not None:
         tribute.visibility = payload.visibility
     if payload.featured is not None:
@@ -175,7 +179,7 @@ def apply_admin_patch(tribute: TributeModel, payload: AdminTributePatch) -> None
     if payload.moderation_status is not None:
         apply_status(tribute, payload.moderation_status)
 
-    consent_supplied = "ai_consent" in payload.model_fields_set
+    consent_supplied = "ai_consent" in supplied
     if consent_supplied:
         tribute.ai_consent = bool(payload.ai_consent)
         if not tribute.ai_consent:
@@ -192,7 +196,7 @@ def apply_admin_patch(tribute: TributeModel, payload: AdminTributePatch) -> None
     elif payload.ai_consent_basis is not None:
         tribute.ai_consent_basis = payload.ai_consent_basis
 
-    if "ai_redacted_content" in payload.model_fields_set:
+    if "ai_redacted_content" in supplied:
         tribute.ai_redacted_content = (
             payload.ai_redacted_content.strip() if payload.ai_redacted_content else None
         )

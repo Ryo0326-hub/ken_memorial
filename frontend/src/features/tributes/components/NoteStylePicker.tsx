@@ -1,52 +1,58 @@
-import { NOTE_COLORS, PEN_STYLES } from "../noteStyles";
+import { Check } from "lucide-react";
+import { NOTE_COLORS, PEN_STYLES, toStickyNoteStyle } from "../noteStyles";
 import type { WallNoteColor, WallPenStyle } from "../types";
+import { PenIllustration } from "./PenIllustration";
 
-/** The form and wall share the same current palette and pen options. */
+/** Sample the same folded paper used on the wall. Native radios support arrow keys. */
+function PaperPicker({ value, onChange }: { value: WallNoteColor; onChange: (color: WallNoteColor) => void }) {
+  return (
+    <fieldset className="stationery" role="radiogroup" aria-label="Sticky note color">
+      <legend>Paper</legend>
+      <div className="stationery-options">
+        {NOTE_COLORS.map(color => (
+          <label key={color.value} title={color.label}>
+            <input type="radio" name="paper" value={color.value} aria-label={color.label}
+              checked={value === color.value} onChange={() => onChange(color.value)} />
+            <span className="paper-sample folded-paper" style={toStickyNoteStyle(color.value)}>
+              <Check size={22} aria-hidden="true" />
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Let the name of each pen double as its handwriting sample. */
+function PenPicker({ value, onChange }: { value: WallPenStyle; onChange: (pen: WallPenStyle) => void }) {
+  return (
+    <fieldset className="stationery" role="radiogroup" aria-label="Pen style">
+      <legend>Pen</legend>
+      <div className="stationery-options">
+        {PEN_STYLES.map(pen => (
+          <label key={pen.value}>
+            <input type="radio" name="pen" value={pen.value} checked={value === pen.value}
+              onChange={() => onChange(pen.value)} />
+            <span className={"pen-sample " + pen.className}>
+              <PenIllustration pen={pen.value} />
+              {pen.label}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Keep the draft as the single source of truth for both stationery choices. */
 export function NoteStylePicker({ color, penStyle, onColor, onPen }: {
-  color: WallNoteColor; penStyle: WallPenStyle; onColor: (color: WallNoteColor) => void; onPen: (pen: WallPenStyle) => void;
+  color: WallNoteColor; penStyle: WallPenStyle;
+  onColor: (color: WallNoteColor) => void; onPen: (pen: WallPenStyle) => void;
 }) {
   return (
     <div className="style-picker-row">
-      <div className="style-picker-section">
-        <div className="style-picker-head">
-          <h3>Pick Your Sticky Note Color</h3>
-        </div>
-        <div className="note-color-grid" role="radiogroup" aria-label="Sticky note color">
-          {NOTE_COLORS.map((noteColor) => (
-            <button
-              key={noteColor.value}
-              type="button"
-              className={`note-color-option ${noteColor.className} ${
-                color === noteColor.value ? "selected" : ""
-              }`}
-              onClick={() => onColor(noteColor.value)}
-              aria-pressed={color === noteColor.value}
-            >
-              <span>{noteColor.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="style-picker-section">
-        <div className="style-picker-head">
-          <h3>Choose Your Pen</h3>
-        </div>
-        <div className="pen-grid" role="radiogroup" aria-label="Pen style">
-          {PEN_STYLES.map((pen) => (
-            <button
-              key={pen.value}
-              type="button"
-              className={`pen-option ${pen.className} ${penStyle === pen.value ? "selected" : ""}`}
-              onClick={() => onPen(pen.value)}
-              aria-pressed={penStyle === pen.value}
-            >
-              <strong>{pen.label}</strong>
-            </button>
-          ))}
-        </div>
-      </div>
+      <PaperPicker value={color} onChange={onColor} />
+      <PenPicker value={penStyle} onChange={onPen} />
     </div>
-
   );
 }

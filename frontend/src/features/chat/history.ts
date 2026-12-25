@@ -3,19 +3,24 @@ import { isGroundingMode, isRecord, isSourceCard } from "./validation";
 
 const SESSION_KEY = "ken_ask_about_chat_v2";
 const SESSION_ID_KEY = "ken_ask_about_session_id_v2";
-const NOTICE_KEY_PREFIX = "ken_ask_about_notice_";
 const HISTORY_LIMIT = 24;
 
 export function makeId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+let inMemorySessionId: string | undefined;
+
 export function getSessionId() {
-  const existing = sessionStorage.getItem(SESSION_ID_KEY);
-  if (existing) return existing;
-  const created = makeId();
-  sessionStorage.setItem(SESSION_ID_KEY, created);
-  return created;
+  try {
+    const existing = sessionStorage.getItem(SESSION_ID_KEY);
+    if (existing) return existing;
+    const created = makeId();
+    sessionStorage.setItem(SESSION_ID_KEY, created);
+    return created;
+  } catch {
+    return inMemorySessionId ??= makeId();
+  }
 }
 
 function isStoredTurn(value: unknown): value is ChatTurn {
@@ -41,14 +46,9 @@ export function saveTurns(turns: ChatTurn[]) {
 }
 
 export function clearHistory() {
-  sessionStorage.removeItem(SESSION_KEY);
-  sessionStorage.removeItem(SESSION_ID_KEY);
-}
-
-export function hasAcceptedNotice(version: string) {
-  return localStorage.getItem(`${NOTICE_KEY_PREFIX}${version}`) === "accepted";
-}
-
-export function rememberNotice(version: string) {
-  localStorage.setItem(`${NOTICE_KEY_PREFIX}${version}`, "accepted");
+  inMemorySessionId = undefined;
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(SESSION_ID_KEY);
+  } catch { /* Chat remains usable when the browser blocks storage. */ }
 }

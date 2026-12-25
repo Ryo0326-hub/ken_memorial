@@ -3,85 +3,48 @@ import { getTributeImageUrl } from "../api";
 import { toStickyNoteStyle } from "../noteStyles";
 import type { WallTribute } from "../types";
 
-function toExcerpt(content: string, max = 180): string {
-  if (content.length <= max) {
-    return content;
-  }
-  return `${content.slice(0, max).trim()}...`;
+type NoteProps = { tribute: WallTribute; onImage: (url: string) => void; onExpand?: (tribute: WallTribute) => void };
+
+/** Stable attachment and tilt keep a note recognizable after filtering. */
+function placement(id: string) {
+  let seed = 0;
+  for (const character of id) seed = (seed * 31 + character.charCodeAt(0)) >>> 0;
+  return ["pin-left", "tape-right", "tape-left", "pin-right"][seed % 4];
 }
 
-/** Render the existing message-card projection for every canonical tribute type. */
-export function TributeCard({ tribute, onExpand, onImage }: {
-  tribute: WallTribute;
-  onExpand: (tribute: WallTribute) => void;
-  onImage: (url: string) => void;
-}) {
-  const noteTone = tribute.sticky_note_color;
-  const imageUrl = getTributeImageUrl(tribute);
-  const isTruncated = tribute.content.length > 180;
+/** Count code points so supplementary characters cannot be split across a preview boundary. */
+function toExcerpt(content: string, limit = 180) {
+  if (content.length <= limit) return content;
+  const characters = Array.from(content);
+  return characters.length > limit ? characters.slice(0, limit).join("").trimEnd() + "…" : content;
+}
+
+/** Reuse one paper surface for excerpts and full messages, with separate photo and reading targets. */
+export function TributeCard({ tribute, onExpand, onImage }: NoteProps) {
+  const { content, public_author_label: author, sticky_note_color: color, pen_style: pen } = tribute;
+  const image = getTributeImageUrl(tribute);
+  const excerpt = onExpand ? toExcerpt(content) : content;
   return (
-    <article
-      className={`tribute-card note-${noteTone} pen-${tribute.pen_style}${imageUrl ? " note-double-row" : ""}${isTruncated ? " tribute-card--expandable" : ""}`}
-      style={toStickyNoteStyle(tribute.sticky_note_color)}
-    >
-      {isTruncated ? (
-        <button
-          type="button"
-          className="tribute-card__open"
-          onClick={() => onExpand(tribute)}
-          aria-label={`Read the full message from ${tribute.public_author_label}`}
-        >
-          {tribute.is_featured ? (
-            <div className="chip-row">
-              <span className="chip feature">Featured</span>
-            </div>
-          ) : null}
-          {imageUrl ? (
-            <span className="photo-frame card-photo-frame tribute-card__preview-photo">
-              <img
-                src={imageUrl}
-                alt="Tribute memory"
-                className="framed-photo"
-                loading="lazy"
-                decoding="async"
-              />
-            </span>
-          ) : null}
-          {tribute.title ? <h3>{tribute.title}</h3> : null}
-          <p>{toExcerpt(tribute.content)}</p>
-          <p className="card-meta">- {tribute.public_author_label}</p>
-          <p className="posted-date">{toPostedDateLabel(tribute.submitted_at)}</p>
-          <span className="tribute-card__read-more">Read full message</span>
-        </button>
-      ) : (
-        <>
-          {tribute.is_featured ? (
-            <div className="chip-row">
-              <span className="chip feature">Featured</span>
-            </div>
-          ) : null}
-          {imageUrl ? (
-            <button
-              type="button"
-              className="photo-frame card-photo-frame"
-              onClick={() => onImage(imageUrl)}
-              aria-label="Open tribute image"
-            >
-              <img
-                src={imageUrl}
-                alt="Tribute memory"
-                className="framed-photo"
-                loading="lazy"
-                decoding="async"
-              />
-            </button>
-          ) : null}
-          {tribute.title ? <h3>{tribute.title}</h3> : null}
-          <p>{tribute.content}</p>
-          <p className="card-meta">- {tribute.public_author_label}</p>
-          <p className="posted-date">{toPostedDateLabel(tribute.submitted_at)}</p>
-        </>
-      )}
+    <article className={"tribute-card note-" + color + " pen-" + pen} style={toStickyNoteStyle(color)}
+      data-attachment={onExpand && placement(tribute.id)}>
+      <div className="note-sheet folded-paper">
+        {onExpand && (
+          <button type="button" className="tribute-card__open" onClick={() => onExpand(tribute)}
+            aria-label={"Read the full message from " + author} aria-haspopup="dialog" />
+        )}
+        {tribute.is_featured && <span className="chip feature">Featured</span>}
+        {image && (
+          <button className="photo-frame card-photo-frame" type="button" onClick={() => onImage(image)}
+            aria-haspopup="dialog" aria-label="Open tribute image">
+            <img src={image} alt="Tribute memory" className="framed-photo"
+              loading={onExpand ? "lazy" : "eager"} decoding="async" />
+          </button>
+        )}
+        {tribute.title && <h3>{tribute.title}</h3>}
+        <p className="note-body">{excerpt}</p>
+        <p className="card-meta">- {author}</p>
+        <time className="posted-date" dateTime={tribute.submitted_at}>{toPostedDateLabel(tribute.submitted_at)}</time>
+      </div>
     </article>
   );
 }

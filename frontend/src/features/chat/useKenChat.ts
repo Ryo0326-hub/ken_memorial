@@ -1,31 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getChatConfig, streamChatMessage, submitChatFeedback } from "./api";
-import { clearHistory, getSessionId, hasAcceptedNotice, makeId, readTurns, rememberNotice, saveTurns } from "./history";
+import { clearHistory, getSessionId, makeId, readTurns, saveTurns } from "./history";
 import { consumeChatStream } from "./stream";
 import type { ChatConfig, ChatTurn, FeedbackRating } from "./types";
 
 const WORD_REVEAL_DELAY_MS = 32;
-type ActiveRequest = { controller: AbortController; assistantId: string };
+type ActiveRequest = {
+  controller: AbortController;
+  reveal: AbortController;
+  assistantId: string;
+  userId: string;
+  message: string;
+};
 
-/** A cancellable delay preserves word pacing when proxies group several NDJSON records. */
+/** Background tabs may throttle timers. Skipping a reveal must never abort the stream. */
 function waitForWordReveal(signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) { reject(signal.reason); return; }
-    const timeout = window.setTimeout(() => {
-      signal.removeEventListener("abort", abort);
+  return new Promise(resolve => {
+    const timeout = window.setTimeout(finish, WORD_REVEAL_DELAY_MS);
+    function finish() {
+      window.clearTimeout(timeout);
+      signal.removeEventListener("abort", finish);
       resolve();
-    }, WORD_REVEAL_DELAY_MS);
-    function abort() { window.clearTimeout(timeout); reject(signal.reason); }
-    signal.addEventListener("abort", abort, { once: true });
+    }
+    signal.addEventListener("abort", finish, { once: true });
   });
 }
 
-/** Own conversation state, cancellation, disclosure and feedback. No component markup. */
-export function useKenChat() {
+/** Own conversation state, cancellation and feedback. No component markup. */
+export function useKenChat(pageActive: boolean) {
   const [config, setConfig] = useState<ChatConfig | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>(readTurns);
   const [draft, setDraft] = useState("");
-  const [acknowledged, setAcknowledged] = useState(false);
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [streamStatus, setStreamStatus] = useState("");
@@ -44,14 +50,23 @@ export function useKenChat() {
   const isReportPending = (id: string) => pendingFeedbackState.has(`report:${id}`);
 
   useEffect(() => {
+    function skipBackgroundAnimation() {
+      if (!pageActive || document.hidden) active.current?.reveal.abort();
+    }
+    skipBackgroundAnimation();
+    document.addEventListener("visibilitychange", skipBackgroundAnimation);
+    return () => document.removeEventListener("visibilitychange", skipBackgroundAnimation);
+  }, [pageActive]);
+
+  useEffect(() => {
     const controller = new AbortController();
     async function loadConfig() {
       try {
         setLoading(true);
+        setError("");
         const loaded = await getChatConfig(controller.signal);
         if (controller.signal.aborted) return;
         setConfig(loaded);
-        setAcknowledged(hasAcceptedNotice(loaded.notice_version));
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Unable to load the memory guide.");
       } finally {
@@ -67,14 +82,16 @@ export function useKenChat() {
       request?.controller.abort();
       pendingFeedback.current.clear();
     };
-  }, []);
-  useEffect(() => { saveTurns(turns); }, [turns]);
+  }, [connectionAttempt]);
 
-  function acceptNotice() {
-    if (!config) return;
-    rememberNotice(config.notice_version);
-    setAcknowledged(true);
+  function reconnect() {
+    setConnectionAttempt(attempt => attempt + 1);
   }
+
+  // A failed or cancelled exchange must never become context for the next question.
+  useEffect(() => {
+    if (!sending) saveTurns(turns);
+  }, [turns, sending]);
 
   function closeReport() {
     reportRevision.current++;
@@ -88,13 +105,18 @@ export function useKenChat() {
     setReportRequestId(requestId);
   }
 
+  function discardExchange(request: ActiveRequest) {
+    setTurns(current => current.filter(turn => turn.id !== request.assistantId && turn.id !== request.userId));
+    setDraft(current => current || request.message);
+  }
+
   function cancel() {
     const request = active.current;
     if (!request) return;
     // Invalidate first. A late catch/finally must not clear a newer request.
     active.current = null;
     request.controller.abort();
-    setTurns(current => current.filter(turn => turn.id !== request.assistantId));
+    discardExchange(request);
     setSending(false);
     setStreamStatus("");
   }
@@ -115,15 +137,23 @@ export function useKenChat() {
 
   async function sendMessage(rawMessage: string) {
     const message = rawMessage.trim();
-    if (!message || active.current || !config?.enabled || !acknowledged) return;
-    const request: ActiveRequest = { controller: new AbortController(), assistantId: makeId() };
+    if (!message || active.current || !config?.enabled) return;
+    const request: ActiveRequest = {
+      controller: new AbortController(), reveal: new AbortController(),
+      assistantId: makeId(), userId: makeId(), message,
+    };
     active.current = request;
     const signal = request.controller.signal;
+    const reveal = request.reveal.signal;
+    signal.addEventListener("abort", () => request.reveal.abort(), { once: true });
+    if (document.hidden || !pageActive || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      request.reveal.abort();
+    }
     const isCurrent = () => active.current === request && !signal.aborted;
     const history = turns.filter(turn => !turn.pending).slice(-8).map(({ role, content }) => ({ role, content }));
-    setTurns(current => [...current, { id: makeId(), role: "user", content: message },
+    setTurns(current => [...current, { id: request.userId, role: "user", content: message },
       { id: request.assistantId, role: "assistant", content: "", pending: true }]);
-    setDraft("");
+    setDraft(current => current.trim() === message ? "" : current);
     setError("");
     setRetryMessage("");
     setSending(true);
@@ -137,7 +167,7 @@ export function useKenChat() {
         if (event.type === "status") { setStreamStatus(event.message); return; }
         setStreamStatus("");
         setTurns(current => current.map(turn => turn.id === request.assistantId ? { ...turn, content: turn.content + event.text } : turn));
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) await waitForWordReveal(signal);
+        if (!reveal.aborted) await waitForWordReveal(reveal);
       });
       if (!isCurrent()) return;
       setTurns(current => current.map(turn => turn.id === request.assistantId ? {
@@ -145,7 +175,7 @@ export function useKenChat() {
       } : turn));
     } catch (failure) {
       if (!isCurrent()) return;
-      setTurns(current => current.filter(turn => turn.id !== request.assistantId));
+      discardExchange(request);
       if (!(failure instanceof Error && failure.name === "AbortError")) {
         setError(failure instanceof Error ? failure.message : "The memory guide could not answer.");
         setRetryMessage(message);
@@ -192,7 +222,7 @@ export function useKenChat() {
   }
 
   const lastAssistant = useMemo(() => [...turns].reverse().find(turn => turn.role === "assistant" && turn.request_id), [turns]);
-  return { config, turns, draft, setDraft, acknowledged, loading, sending, streamStatus, error, retryMessage,
+  return { config, turns, draft, setDraft, loading, sending, streamStatus, error, retryMessage,
     feedbackSent, isRatingPending, isReportPending, reportRequestId, reportComment, setReportComment, attachExchange, setAttachExchange, lastAssistant,
-    acceptNotice, startOver, cancel, sendMessage, sendFeedback, openReport, closeReport };
+    reconnect, startOver, cancel, sendMessage, sendFeedback, openReport, closeReport };
 }

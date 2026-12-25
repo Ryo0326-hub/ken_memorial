@@ -1,0 +1,106 @@
+body:has(:is(.photo-viewer, .tribute-detail-dialog)[open]) { overflow: hidden; }
+
+.tribute-detail-dialog,
+.photo-viewer {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overscroll-behavior: contain;
+  margin: auto;
+}
+
+.tribute-detail-dialog {
+  width: min(38rem, 92vw);
+  max-height: 88dvh;
+  border-radius: 4px;
+  box-shadow: 0 12px 45px #28190f3d;
+}
+
+.tribute-detail-dialog::backdrop {
+  background: #2c1d15a1;
+  backdrop-filter: blur(4px);
+}
+
+.reading-toolbar {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.photo-controls button,
+.reading-toolbar button {
+  border: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #402d22;
+  background: #fffaf0ee;
+  cursor: pointer;
+}
+
+.reading-toolbar button {
+  margin: 0.6rem;
+  box-shadow: 0 1px 6px #47322525;
+}
+
+.reading-toolbar svg, .photo-controls svg { width: 21px; height: 21px; }
+
+.tribute-detail-dialog .note-sheet {
+  padding: 3.85rem clamp(1.35rem, 6vw, 3.5rem) 2.35rem;
+  font-size: clamp(1.4rem, 3.1vw, 1.7rem);
+  line-height: 1.6;
+}
+
+.tribute-detail-dialog .pen-classic .note-sheet { font-size: clamp(1.65rem, 3.3vw, 1.95rem); }
+.tribute-detail-dialog .framed-photo { max-height: 42dvh; }
+.tribute-detail-dialog .card-meta { margin-top: 1.5em; }
+
+.photo-viewer::backdrop { background: #1d1511ed; }
+.photo-viewer[open] {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.photo-viewer img {
+  display: block;
+  max-width: 96vw;
+  max-height: calc(100dvh - 8.5rem);
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 5px 24px #130b0770;
+}
+
+.photo-controls {
+  display: flex;
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  gap: 0.2rem;
+  border-radius: 24px;
+  background: #332721e8;
+  z-index: 1;
+}
+
+.photo-controls button { color: #fff6ec; background: transparent; }
+.photo-controls button:hover:enabled { background: #fff2; }
+.photo-controls button:disabled { opacity: 0.45; cursor: default; }
+.photo-controls button:focus-visible { outline: 2px solid #fff6ec; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tribute-detail-dialog[open], .photo-viewer[open] img { animation: unfold 180ms ease-out; }
+}
+
+@keyframes unfold {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}

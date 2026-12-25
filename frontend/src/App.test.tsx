@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { deferred } from "./test/deferred";
-import { adminTribute, jsonResponse, mockApi, publicTribute } from "./test/api";
+import { adminTribute, chatConfig, jsonResponse, mockApi, publicTribute } from "./test/api";
 
 describe("existing memorial experience", () => {
   it("loads image-light public tributes and filters anonymous authors", async () => {
@@ -17,9 +17,31 @@ describe("existing memorial experience", () => {
     const user = userEvent.setup();
     render(<App />);
     expect(await screen.findByText("Named memory")).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole("combobox", { name: "Filter tributes by author visibility" }), "true");
+    await user.click(screen.getByRole("radio", { name: "Anonymous" }));
     await waitFor(() => expect(screen.queryByText("Named memory")).not.toBeInTheDocument());
     expect(screen.getByText("A synthetic memory")).toBeInTheDocument();
+  });
+
+  it("loads older tributes and resets pagination when changing filters", async () => {
+    mockApi(url => {
+      if (url.pathname !== "/api/tributes") return;
+      const page = Number(url.searchParams.get("page") ?? 1);
+      if (url.searchParams.has("anonymous")) {
+        expect(page).toBe(1);
+        return jsonResponse([]);
+      }
+      if (page === 2) return jsonResponse([publicTribute({ id: "older", title: "Older message" })]);
+      return jsonResponse(Array.from({ length: 20 }, (_, i) => publicTribute({ id: String(i), title: "Note " + i })));
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Load more tributes" }));
+    expect(await screen.findByText("Older message")).toBeVisible();
+    expect(screen.getByText("Note 0")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Load more tributes" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Anonymous" }));
+    expect(await screen.findByText(/No approved tributes/)).toBeVisible();
+    expect(screen.queryByText("Older message")).not.toBeInTheDocument();
   });
 
   it("keeps memory-recollection records readable in the current message view", async () => {
@@ -44,9 +66,9 @@ describe("existing memorial experience", () => {
     expect(window.location.pathname).toBe("/submit");
     expect(screen.getByRole("checkbox", { name: /Optional: allow AI/ })).not.toBeChecked();
     const pens = within(screen.getByRole("radiogroup", { name: "Pen style" }));
-    expect(pens.getByRole("button", { name: "Classic Pen", pressed: true })).toBeVisible();
-    await user.click(pens.getByRole("button", { name: "Marker" }));
-    expect(pens.getByRole("button", { name: "Fountain Pen" })).toBeVisible();
+    expect(pens.getByRole("radio", { name: "Classic Pen", checked: true })).toBeVisible();
+    await user.click(pens.getByRole("radio", { name: "Marker" }));
+    expect(pens.getByRole("radio", { name: "Fountain Pen" })).toBeVisible();
     await user.selectOptions(screen.getByLabelText("Display Preference"), "anonymous");
     await user.type(screen.getByPlaceholderText("Anything…"), "A synthetic message shared by a friend.");
     await user.click(screen.getByRole("button", { name: "Submit tribute" }));
@@ -80,10 +102,10 @@ describe("existing memorial experience", () => {
 });
 
 
-it("saves moderation fields with explicit nulls, then performs a quick action", async () => {
+it("preserves retired fields when moderating an older tribute, then performs a quick action", async () => {
   localStorage.setItem("ken_admin_token", "synthetic-admin-token");
   window.history.replaceState({}, "", "/admin/tributes");
-  let record = adminTribute({ type: "memory_recollection", title: null, occasion_date: "2024-01-01", paper_theme: "wildflower_corners",
+  let record = adminTribute({ type: "memory_recollection", title: null, relationship_to_ken: "Friend", year_tag: 2024, occasion_date: "2024-01-01", paper_theme: "wildflower_corners",
     ai_consent: true, ai_consent_basis: "submitter_opt_in", ai_use_status: "pending_review",
     ai_redacted_content: "An approved synthetic excerpt." });
   let patch: Record<string, unknown> | undefined;
@@ -98,7 +120,7 @@ it("saves moderation fields with explicit nulls, then performs a quick action", 
     if (url.pathname === `/api/admin/tributes/${record.id}` && init.method === "PATCH") {
       patch = JSON.parse(String(init.body));
       // Consent was withdrawn after this editor loaded the record.
-      record = { ...record, occasion_date: null, moderation_notes: "Synthetic review",
+      record = { ...record, moderation_notes: "Synthetic review",
         ai_consent: false, ai_consent_basis: null, ai_use_status: "excluded" };
       return jsonResponse(record);
     }
@@ -110,15 +132,48 @@ it("saves moderation fields with explicit nulls, then performs a quick action", 
   });
   const user = userEvent.setup();
   render(<App />);
-  await user.clear(await screen.findByLabelText("Occasion Date"));
+  await screen.findByLabelText("Moderation Notes");
+  expect(screen.queryAllByLabelText(/Relationship to Ken|Year Tag|Occasion Date|Paper Theme/i)).toHaveLength(0);
+  expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
   await user.type(screen.getByLabelText("Moderation Notes"), "Synthetic review");
   await user.click(screen.getByRole("button", { name: "Save Changes" }));
-  await waitFor(() => expect(patch).toEqual({ occasion_date: null, moderation_notes: "Synthetic review" }));
+  await waitFor(() => expect(patch).toEqual({ moderation_notes: "Synthetic review" }));
   expect(patch).not.toHaveProperty("type");
   expect(patch).not.toHaveProperty("sticky_note_color");
   await waitFor(() => expect(screen.getByLabelText("Valid AI consent recorded")).not.toBeChecked());
   await user.click(screen.getByRole("button", { name: "Approve" }));
   expect(await screen.findByText("No tributes found for this status.")).toBeVisible();
+});
+
+it.each(["message", "memory_recollection"] as const)("sends only current edits for a %s", async type => {
+  localStorage.setItem("ken_admin_token", "synthetic-admin-token");
+  window.history.replaceState({}, "", "/admin/tributes");
+  const legacy = type === "memory_recollection";
+  const photo = { instance_id: "photo", asset: "photo", x: 0.5, y: 0.5, scale: 1, rotation: 0 } as const;
+  const flower = { ...photo, instance_id: "flower", asset: "daisy" } as const;
+  const record = adminTribute({
+    type, title: legacy ? null : "A title", relationship_to_ken: "Friend", year_tag: 2022,
+    occasion_date: "2022-01-01", image_data_url: "data:image/png;base64,AA==",
+    decorations: legacy ? [photo, flower] : [],
+  });
+  let patch: unknown;
+  mockApi((url, init) => {
+    if (url.pathname.startsWith("/api/admin/ai/")) return jsonResponse([]);
+    if (url.pathname === "/api/admin/tributes") return jsonResponse([record]);
+    if (url.pathname === `/api/admin/tributes/${record.id}` && init.method === "PATCH") {
+      patch = JSON.parse(String(init.body));
+      return jsonResponse(record);
+    }
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  const message = await screen.findByLabelText("Message");
+  expect(message).toHaveAttribute("maxlength", legacy ? "5000" : "1500");
+  expect(screen.queryAllByLabelText(/Relationship to Ken|Year Tag|Occasion Date|Paper Theme/i)).toHaveLength(0);
+  if (legacy) await user.click(screen.getByRole("button", { name: "Remove Image" }));
+  else await user.clear(screen.getByLabelText("Title"));
+  await user.click(screen.getByRole("button", { name: "Save Changes" }));
+  await waitFor(() => expect(patch).toEqual(legacy ? { image_data_url: null, decorations: [flower] } : { title: null }));
 });
 
 it("keeps login errors local and stores a successful login token", async () => {
@@ -158,7 +213,7 @@ it("keeps the newest wall filter results when an earlier request finishes late",
   });
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(screen.getByRole("combobox", { name: "Filter tributes by author visibility" }), "true");
+  await user.click(screen.getByRole("radio", { name: "Anonymous" }));
   expect(await screen.findByText("Current filter result")).toBeVisible();
   await act(async () => old.resolve(jsonResponse([publicTribute({ title: "Obsolete result" })])));
   expect(screen.getByText("Current filter result")).toBeVisible();
@@ -211,7 +266,7 @@ it("opens and closes the full message and the independent image viewer", async (
   ]) : undefined);
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole("button", { name: "Read the full message from Anonymous" }));
+  await user.click((await screen.findAllByRole("button", { name: "Read the full message from Anonymous" }))[0]);
   const dialog = screen.getByRole("dialog", { name: "Full message from Anonymous" });
   expect(dialog).toHaveAttribute("open");
   expect(within(dialog).getByText(text.trim())).toBeVisible();
@@ -242,8 +297,8 @@ it("validates photos, preserves selected style and submits successfully if local
   expect(await screen.findByText("small.png")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Remove image" }));
   expect(screen.queryByText("small.png")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Sky" }));
-  await user.click(screen.getByRole("button", { name: /Marker/ }));
+  await user.click(screen.getByRole("radio", { name: "Sky" }));
+  await user.click(screen.getByRole("radio", { name: /Marker/ }));
   await user.selectOptions(screen.getByLabelText("Display Preference"), "anonymous");
   await user.type(screen.getByPlaceholderText("Anything…"), "Synthetic message with style preferences.");
   const original = Storage.prototype.setItem;
@@ -324,4 +379,89 @@ it("cancels the companion governance request when the other load fails", async (
   expect(screen.getByRole("heading", { name: "Memorial Guidelines" })).toBeVisible();
   expect(localStorage.getItem("ken_admin_token")).toBe("synthetic-admin-token");
   expect(signal?.aborted).toBe(true);
+});
+
+it("paginates photo-bearing moderation records and returns to page one on filter changes", async () => {
+  localStorage.setItem("ken_admin_token", "synthetic-admin-token");
+  window.history.replaceState({}, "", "/admin/tributes");
+  mockApi(url => {
+    if (url.pathname.startsWith("/api/admin/ai/")) return jsonResponse([]);
+    if (url.pathname !== "/api/admin/tributes") return;
+    const page = url.searchParams.get("page");
+    if (url.searchParams.get("status") === "approved") {
+      expect(page).toBe("1");
+      return jsonResponse([adminTribute({ title: "Approved record", status: "approved" })]);
+    }
+    if (page === "2") return jsonResponse([adminTribute({ title: "Older record" })]);
+    return jsonResponse(Array.from({ length: 10 }, (_, i) => adminTribute({ id: String(i), title: "Pending " + i })));
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Next" }));
+  expect(await screen.findByDisplayValue("Older record")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  await user.selectOptions(screen.getByLabelText(/^Status$/), "approved");
+  expect(await screen.findByDisplayValue("Approved record")).toBeVisible();
+});
+
+it("opens the grey chat link and recovers from a failed connection with browser storage blocked", async () => {
+  const denied = () => { throw new DOMException("Storage blocked", "SecurityError"); };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(denied);
+  let attempts = 0;
+  mockApi(url => {
+    if (url.pathname === "/api/tributes") return jsonResponse([]);
+    if (url.pathname === "/api/ai-chat/config") {
+      return ++attempts === 1 ? jsonResponse({ detail: "Unavailable" }, 503) : jsonResponse(chatConfig);
+    }
+  });
+  try {
+    const user = userEvent.setup();
+    render(<App />);
+    const link = screen.getByRole("link", { name: "Ask About Ken" });
+    expect(link.querySelector("svg")).toHaveAttribute("stroke", "#737373");
+    await user.click(link);
+    await user.click(await screen.findByRole("button", { name: "Try connecting again" }));
+    expect(await screen.findByRole("textbox", { name: "Ask the AI memory guide about Ken" })).toBeVisible();
+    expect(screen.queryByText("Unavailable")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Start over" }));
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it("keeps the same reply running across navigation and saves it while another page is open", async () => {
+  window.history.replaceState({}, "", "/chat");
+  const response = deferred<Response>();
+  let signal: AbortSignal | null | undefined;
+  let sends = 0;
+  mockApi((url, init) => {
+    if (url.pathname === "/api/ai-chat/config") return jsonResponse(chatConfig);
+    if (url.pathname === "/api/ai-chat/messages/stream") {
+      signal = init.signal;
+      sends++;
+      return response.promise;
+    }
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  await user.type(await screen.findByRole("textbox"), "A question");
+  await user.click(screen.getByRole("button", { name: "Send message" }));
+  await user.click(screen.getByRole("link", { name: "Guidelines" }));
+  expect(signal?.aborted).toBe(false);
+  expect(screen.queryByText("A question")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Ask About Ken" }));
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await user.click(screen.getByRole("link", { name: "Send Message" }));
+  await act(async () => response.resolve(new Response([
+    JSON.stringify({ type: "delta", text: "Background answer" }),
+    JSON.stringify({ type: "final", request_id: "background-id", grounding_mode: "profile", sources: [] }),
+  ].join("\n"))));
+  await waitFor(() => expect(sessionStorage.getItem("ken_ask_about_chat_v2")).toContain("background-id"));
+  expect(screen.queryByText("Background answer")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Ask About Ken" }));
+  expect(screen.getByText("Background answer")).toBeVisible();
+  expect(screen.getByText("Based on Ryo-approved Ken Profile")).toBeVisible();
+  expect(sends).toBe(1);
 });

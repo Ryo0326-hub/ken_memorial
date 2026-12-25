@@ -17,7 +17,9 @@ it.each(["ai-include", "ai-exclude", "ai-reindex"] as const)("preserves the body
 it("preserves canonical types and private admin fields without wall style normalization", async () => {
   const record = adminTribute({ type: "memory_recollection", sticky_note_color: "sunshine", pen_style: "gel" });
   mockApi((url) => {
-    expect(url.pathname + url.search).toBe("/api/admin/tributes");
+    expect(url.pathname).toBe("/api/admin/tributes");
+    expect(url.searchParams.has("status")).toBe(false);
+    expect(url.searchParams.get("page_size")).toBe("10");
     return jsonResponse([record]);
   });
   expect(await createAdminApi("synthetic-token", vi.fn()).listTributes("all")).toEqual([record]);

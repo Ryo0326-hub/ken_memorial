@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.models.ai import MemoryChunkModel
 from app.models.tribute import TributeModel
@@ -65,12 +65,16 @@ class MemoryRepository:
             MemoryChunkModel.embedding_model == embedding_model,
         )
 
+        # Source cards only need these fields. Never transfer attached photos or
+        # unredacted tribute text with each of the ranked chunks.
+        source_fields = load_only(TributeModel.id, TributeModel.title, TributeModel.public_display_name)
         if self._db.bind is not None and self._db.bind.dialect.name == "postgresql":
             distance = MemoryChunkModel.embedding.cosine_distance(query_embedding)
             statement = (
                 select(MemoryChunkModel, TributeModel, distance.label("distance"))
                 .join(TributeModel, TributeModel.id == MemoryChunkModel.tribute_id)
                 .where(*eligibility)
+                .options(source_fields, load_only(MemoryChunkModel.content))
                 .order_by(distance)
                 .limit(candidate_limit)
             )
@@ -81,6 +85,7 @@ class MemoryRepository:
         else:
             statement = (
                 select(MemoryChunkModel, TributeModel)
+                .options(source_fields, load_only(MemoryChunkModel.content, MemoryChunkModel.embedding))
                 .join(TributeModel, TributeModel.id == MemoryChunkModel.tribute_id)
                 .where(*eligibility)
             )

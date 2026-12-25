@@ -1,3 +1,4 @@
+import { MessagesSquare, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** Shared shell owns navigation markup only. Pages own their content and workflows. */
@@ -6,32 +7,32 @@ export function SiteLayout({ path, navigate, children }: { path: string; navigat
     <div className="site-shell">
       <header className="site-header">
         <nav className="top-nav" aria-label="Primary">
-          <NavLink currentPath={path} href="/" iconSrc="/nav-icons/home.png" label="Home" onNavigate={navigate} />
+          <NavLink currentPath={path} href="/" icon="/nav-icons/home.png" label="Home" onNavigate={navigate} />
           <NavLink
             currentPath={path}
             href="/submit"
-            iconSrc="/nav-icons/send-message.png"
+            icon="/nav-icons/send-message.png"
             label="Send Message"
             onNavigate={navigate}
           />
           <NavLink
             currentPath={path}
             href="/chat"
-            iconSrc="/nav-icons/chat.png"
+            icon={MessagesSquare}
             label="Ask About Ken"
             onNavigate={navigate}
           />
           <NavLink
             currentPath={path}
             href="/guidelines"
-            iconSrc="/nav-icons/guidelines.png"
+            icon="/nav-icons/guidelines.png"
             label="Guidelines"
             onNavigate={navigate}
           />
           <NavLink
             currentPath={path}
             href="/admin/login"
-            iconSrc="/nav-icons/admin.png"
+            icon="/nav-icons/admin.png"
             label="Admin"
             onNavigate={navigate}
           />
@@ -41,7 +42,7 @@ export function SiteLayout({ path, navigate, children }: { path: string; navigat
       <main>{children}</main>
 
       <footer className="site-footer">
-        <p>Built by Ryo (Codex)</p>
+        <p>For Ken, by Ryo</p>
       </footer>
     </div>
   );
@@ -50,13 +51,13 @@ export function SiteLayout({ path, navigate, children }: { path: string; navigat
 function NavLink({
   currentPath,
   href,
-  iconSrc,
+  icon: Icon,
   label,
   onNavigate
 }: {
   currentPath: string;
   href: string;
-  iconSrc: string;
+  icon: string | LucideIcon;
   label: string;
   onNavigate: (path: string) => void;
 }) {
@@ -65,6 +66,7 @@ function NavLink({
     <a
       href={href}
       className={active ? "nav-link active" : "nav-link"}
+      aria-current={active ? "page" : undefined}
       aria-label={label}
       title={label}
       onClick={(event) => {
@@ -72,7 +74,11 @@ function NavLink({
         onNavigate(href);
       }}
     >
-      <img src={iconSrc} alt="" className="nav-link-icon" aria-hidden="true" />
+      {typeof Icon === "string" ? (
+        <img src={Icon} alt="" className="nav-link-icon" aria-hidden="true" />
+      ) : (
+        <Icon className="nav-link-icon" color="#737373" aria-hidden="true" />
+      )}
       <span className="sr-only">{label}</span>
     </a>
   );

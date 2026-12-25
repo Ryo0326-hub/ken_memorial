@@ -1,5 +1,5 @@
 import type { FeedbackRating } from "@/features/chat/types";
-import type { AIConsentBasis, AIUseStatus, MemoryDecoration, PaperTheme, TributeStatus, Visibility } from "@/features/tributes/types";
+import type { AIConsentBasis, AIUseStatus, MemoryDecoration, TributeStatus, Visibility } from "@/features/tributes/types";
 
 export type AdminLoginRequest = { email: string; password: string };
 export type AdminLoginResponse = { access_token: string; token_type: string };
@@ -14,12 +14,8 @@ export type AdminTributePatch = {
   visibility?: Visibility | null;
   title?: string | null;
   content?: string | null;
-  relationship_to_ken?: string | null;
-  year_tag?: number | null;
-  occasion_date?: string | null;
   moderation_notes?: string | null;
   image_data_url?: string | null;
-  paper_theme?: PaperTheme | null;
   decorations?: MemoryDecoration[] | null;
   ai_consent?: boolean | null;
   ai_consent_basis?: AIConsentBasis | null;

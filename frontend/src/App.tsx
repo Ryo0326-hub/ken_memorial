@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useNavigation } from "@/app/navigation";
 import { SiteLayout } from "@/components/SiteLayout";
 import { useAdminSession } from "@/features/admin/useAdminSession";
@@ -41,12 +41,15 @@ function PageUnavailable() {
 export function App() {
   const { path, navigate } = useNavigation();
   const session = useAdminSession(navigate);
+  // Keep a started conversation in the same React slot across route changes.
+  // Visiting other pages before chat must not load the guide or call its API.
+  const [chatStarted, setChatStarted] = useState(false);
+  const chatOpen = path === "/chat";
 
   function renderPage() {
     switch (path) {
       case "/": return <HomePage />;
       case "/submit": return <SubmitPage />;
-      case "/chat": return <KenChatPage onNavigate={navigate} />;
       case "/guidelines": return <GuidelinesPage />;
       case "/admin/login": return <AdminLoginPage onLogin={session.login} onNavigate={navigate} />;
       case "/admin":
@@ -59,7 +62,7 @@ export function App() {
 
   return (
     <SiteLayout path={path} navigate={navigate}>
-      <Suspense fallback={path === "/chat" ? (
+      <Suspense fallback={chatOpen ? (
         <section className="content-panel chat-page">
           <div className="chat-heading">
             <h1 className="chat-title">Ask About Ken</h1>
@@ -69,7 +72,10 @@ export function App() {
           </p>
         </section>
       ) : <p className="status" role="status">Loading page…</p>}>
-        {renderPage()}
+        {chatOpen || chatStarted ? (
+          <KenChatPage active={chatOpen} onNavigate={navigate} onStart={() => setChatStarted(true)} />
+        ) : null}
+        {!chatOpen && renderPage()}
       </Suspense>
     </SiteLayout>
   );

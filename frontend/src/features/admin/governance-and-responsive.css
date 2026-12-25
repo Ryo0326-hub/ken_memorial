@@ -160,10 +160,6 @@
     width: 100%;
   }
 
-  .chat-notice {
-    grid-template-columns: 1fr;
-  }
-
   .chat-composer {
     position: static;
     margin-top: 1rem;

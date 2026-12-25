@@ -117,7 +117,7 @@ counterexample fields remain stored for compatibility but are excluded from gene
 index only approved, public, explicitly consented tributes through the admin memory controls.
 See `docs/CORE_PERSONA_OPERATIONS.md` for the Ken Profile workflow.
 
-For production, keep the OpenAI key and AI settings on the API server. Enable the feature after reviewing the profile, consent and disclosure settings.
+For production, keep the OpenAI key and AI settings on the API server. Enable the feature after reviewing the profile and consent settings. Ask About Ken opens directly when enabled. The guidelines explain AI use, and chat entry does not grant permission to use a tribute or attach an exchange to a report. The API still returns the legacy notice fields for older clients.
 
 ```dotenv
 AI_CHAT_ENABLED=true

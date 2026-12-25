@@ -3,7 +3,10 @@
 @import "./styles/layout.css";
 @import "./styles/buttons.css";
 @import "./styles/content.css";
+@import "./features/tributes/paper.css";
 @import "./features/tributes/wall.css";
+@import "./features/tributes/reading.css";
+@import "./features/tributes/stationery.css";
 @import "./features/tributes/submission.css";
 @import "./features/admin/moderation.css";
 @import "./styles/feedback-and-footer.css";

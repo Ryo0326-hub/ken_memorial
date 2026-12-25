@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.models.ai import PersonaProfileModel
 from app.schemas.persona import PersonaStatus
@@ -39,7 +39,9 @@ class PersonaRepository:
     def get_active(self) -> PersonaProfileModel | None:
         """Read the currently active version."""
         return self._db.scalars(
-            select(PersonaProfileModel).where(PersonaProfileModel.status == PersonaStatus.active)
+            select(PersonaProfileModel)
+            .options(load_only(PersonaProfileModel.id, PersonaProfileModel.version))
+            .where(PersonaProfileModel.status == PersonaStatus.active)
         ).first()
 
     def highest_version(self) -> int:

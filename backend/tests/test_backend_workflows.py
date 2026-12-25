@@ -12,7 +12,7 @@ from app.main import app
 from app.config import settings
 from app.request_telemetry import logger as request_logger
 from app.models.ai import ChatFeedbackModel, ChatGenerationModel, MemoryChunkModel
-from app.schemas.chat import GroundingMode, ModelChatOutput
+from app.schemas.chat import ChatMessageRequest, GroundingMode, ModelChatOutput
 from app.services.ai import chat_workflow, rate_limit
 
 PREFIXES = ("/api", "/api/v1")
@@ -402,3 +402,52 @@ def test_admin_reads_never_expose_legacy_provider_diagnostics(api_client, tribut
         assert response.status_code == 200
         assert "Private synthetic provider diagnostic" not in response.text
         assert "Try reindexing." in response.text
+
+
+def test_stream_admission_releases_database_before_generation(api_client, admin_headers, db_session, ready_chat):
+    profile = make_profile(api_client, "/api", admin_headers, "Synthetic chat profile")
+    response = api_client.post(f"/api/admin/ai/personas/{profile['id']}/activate", headers=admin_headers)
+    assert response.status_code == 200
+    payload = ChatMessageRequest(session_id="synthetic-session-123", message="Who was Ken?")
+    prepared = chat_workflow.prepare_stream_reply(db_session, payload, "testclient")
+    assert prepared.persona_id == profile["id"]
+    assert not db_session.in_transaction()
+
+
+def test_admin_can_clear_optional_fields_without_changing_omitted_ones(api_client, admin_headers, tribute_factory):
+    tribute = tribute_factory(year_tag=2020, relationship_to_ken="Friend")
+    url = f"/api/admin/tributes/{tribute.id}"
+    cleared = {"title": None, "moderation_notes": None, "year_tag": None, "relationship_to_ken": None}
+    response = api_client.patch(url, headers=admin_headers, json=cleared)
+    assert response.status_code == 200
+    assert all(response.json()[field] is None for field in cleared)
+    assert response.json()["content"] == tribute.content
+    assert response.json()["status"] == "approved"
+
+
+def test_whitespace_cannot_replace_a_tribute_or_create_an_empty_submission(api_client, admin_headers, tribute_factory):
+    content = "            "
+    result = api_client.post("/api/tributes", json={"type": "message", "display_mode": "anonymous", "content": content})
+    assert result.status_code == 400
+    tribute = tribute_factory()
+    url = f"/api/admin/tributes/{tribute.id}"
+    assert api_client.patch(url, headers=admin_headers, json={"content": content}).status_code == 409
+
+
+def test_gateway_is_lazy_and_reuses_only_the_provider_client(monkeypatch):
+    from app.api import dependencies
+
+    created = []
+
+    def fake_gateway():
+        created.append(object())
+        return created[-1]
+
+    monkeypatch.setattr(dependencies, "OpenAIGateway", fake_gateway)
+    factory = dependencies.get_ai_gateway_factory()
+    try:
+        assert not created
+        assert factory() is dependencies.get_ai_gateway_factory()()
+        assert len(created) == 1
+    finally:
+        factory.cache_clear()

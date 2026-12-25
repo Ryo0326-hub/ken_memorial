@@ -83,7 +83,7 @@ class TributeRepository:
         query = (
             _public_projection(include_images=include_images)
             .where(*filters)
-            .order_by(TributeModel.is_featured.desc(), TributeModel.created_at.desc())
+            .order_by(TributeModel.is_featured.desc(), TributeModel.created_at.desc(), TributeModel.id.desc())
             .offset((page - 1) * page_size)
             .limit(page_size)
         )
@@ -103,7 +103,7 @@ class TributeRepository:
         if status:
             query = query.where(TributeModel.status == status)
 
-        query = query.order_by(TributeModel.created_at.desc())
+        query = query.order_by(TributeModel.created_at.desc(), TributeModel.id.desc())
         query = query.offset((page - 1) * page_size).limit(page_size)
         return list(self._db.scalars(query).all())
 

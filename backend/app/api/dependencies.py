@@ -1,6 +1,7 @@
 """Compose request sessions, stream sessions, and the lazy provider factory."""
 
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -21,9 +22,15 @@ def get_stream_session_factory() -> Callable[[], Session]:
 StreamSessionFactory = Annotated[Callable[[], Session], Depends(get_stream_session_factory)]
 
 
+@lru_cache(maxsize=1)
+def _shared_gateway() -> OpenAIGateway:
+    """Reuse the SDK connection pool per worker. No conversation data is cached."""
+    return OpenAIGateway()
+
+
 def get_ai_gateway_factory() -> ChatGatewayFactory:
     """Defer SDK construction until a use case needs the provider."""
-    return OpenAIGateway
+    return _shared_gateway
 
 
 AiGatewayFactory = Annotated[ChatGatewayFactory, Depends(get_ai_gateway_factory)]

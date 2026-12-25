@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { type AuthorFilter } from "../api";
+import { Button } from "@/components/ui/button";
+import { TributeFilter } from "./TributeFilter";
+import { PhotoViewer } from "./PhotoViewer";
+import { TributeGrid } from "./TributeGrid";
 import type { WallTribute } from "../types";
 import { LOADING_TRIBUTE_PLACEHOLDERS, toStickyNoteStyle } from "../noteStyles";
 import { useTributes } from "../useTributes";
 import { TributeCard } from "./TributeCard";
 import { TributeDetailDialog } from "./TributeDetailDialog";
 
+/** Keep the underlying wall mounted while reading a message or inspecting a photo. */
 export function TributeWall() {
-  const [anonymous, setAnonymous] = useState<AuthorFilter>("all");
-  const { tributes, loading, error } = useTributes(anonymous);
+  const { tributes, loading, error, anonymous, setAnonymous, hasMore, loadMore } = useTributes();
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [expandedTribute, setExpandedTribute] = useState<WallTribute | null>(null);
 
@@ -19,36 +22,16 @@ export function TributeWall() {
           <h2 className="tribute-wall-title">Tribute Wall</h2>
         </div>
 
-        <div className="filters tribute-wall-filter">
-          <select
-            aria-label="Filter tributes by author visibility"
-            value={anonymous}
-            onChange={(event) => setAnonymous(event.target.value as AuthorFilter)}
-          >
-            <option value="all">All</option>
-            <option value="false">Named</option>
-            <option value="true">Anonymous</option>
-          </select>
-        </div>
+        <TributeFilter value={anonymous} onChange={setAnonymous} />
       </div>
 
-      {loading && (
-        <div className="tribute-loading" role="status" aria-live="polite">
-          <span>Loading tributes</span>
-          <span className="loading-dots" aria-hidden="true">
-            <span>.</span>
-            <span>.</span>
-            <span>.</span>
-          </span>
-        </div>
-      )}
-      {error && <p className="status error">{error}</p>}
-      {!loading && tributes.length === 0 && (
+      {loading && tributes.length === 0 && <span className="sr-only" role="status">Loading tributes</span>}
+      {!loading && !error && tributes.length === 0 && (
         <p className="empty">No approved tributes match this filter yet.</p>
       )}
 
-      <div className="tribute-grid">
-        {loading ? (
+      <TributeGrid>
+        {loading && tributes.length === 0 ? (
           LOADING_TRIBUTE_PLACEHOLDERS.map((noteTone, index) => (
             <article
               aria-hidden="true"
@@ -56,33 +39,30 @@ export function TributeWall() {
               key={`loading-tribute-${noteTone}-${index}`}
               style={toStickyNoteStyle(noteTone)}
             >
-              <div className="loading-note-lines">
-                <span className="loading-note-line loading-note-line--title" />
-                <span className="loading-note-line" />
-                <span className="loading-note-line loading-note-line--short" />
-                <span className="loading-note-line loading-note-line--meta" />
-              </div>
+              <svg viewBox="0 0 200 100" aria-hidden="true">
+                <path className="loading-note-line" pathLength="1"
+                  d="M4 12q14-12 22-5t32 0m-54 29q14-7 35-2t48-2 53 1 52-1M4 60q23-8 45-3t40-1 57 2M125 88q14-9 25-3t40-2" />
+              </svg>
             </article>
           ))
         ) : (
           tributes.map(tribute => <TributeCard key={tribute.id} tribute={tribute} onExpand={setExpandedTribute} onImage={setLightboxImage} />)
         )}
-      </div>
+      </TributeGrid>
 
-      {expandedTribute ? <TributeDetailDialog tribute={expandedTribute} onClose={() => setExpandedTribute(null)} /> : null}
-
-      {lightboxImage && (
-        <div className="lightbox-backdrop" role="presentation" onClick={() => setLightboxImage(null)}>
-          <button
-            type="button"
-            className="lightbox-card"
-            aria-label="Close image viewer"
-            onClick={() => setLightboxImage(null)}
-          >
-            <img src={lightboxImage} alt="Tribute memory full view" className="lightbox-image" />
-          </button>
+      {error && <p className="status error" role="alert">{error}</p>}
+      {(hasMore || error) && (
+        <div className="cta-row">
+          <Button type="button" variant="soft" disabled={loading} onClick={loadMore}>
+            {loading ? "Loading tributes…" : error ? "Try again" : "Load more tributes"}
+          </Button>
         </div>
       )}
+
+      {expandedTribute && (
+        <TributeDetailDialog tribute={expandedTribute} onImage={setLightboxImage} onClose={() => setExpandedTribute(null)} />
+      )}
+      {lightboxImage && <PhotoViewer url={lightboxImage} onClose={() => setLightboxImage(null)} />}
     </section>
   );
 }

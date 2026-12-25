@@ -1,0 +1,244 @@
+.photo-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(160, 132, 104, 0.58);
+  background: #fffaf1;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 5px rgba(246, 235, 219, 0.96),
+    inset 0 0 0 6px rgba(188, 158, 127, 0.28),
+    0 9px 18px rgba(43, 26, 16, 0.16);
+  padding: 0.48rem;
+  width: 100%;
+  cursor: zoom-in;
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.photo-frame:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 5px rgba(248, 239, 225, 0.98),
+    inset 0 0 0 6px rgba(188, 158, 127, 0.34),
+    0 14px 24px rgba(43, 26, 16, 0.2);
+}
+
+.card-photo-frame {
+  margin: 0.3rem 0 0.7rem;
+}
+
+.submit-photo-frame {
+  max-width: 420px;
+  margin-bottom: 0.8rem;
+}
+
+.framed-photo {
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  display: block;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.card-photo-frame .framed-photo {
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+}
+
+.photo-upload-preview {
+  display: grid;
+  grid-template-columns: minmax(200px, 420px) 1fr;
+  gap: 0.7rem;
+  align-items: start;
+}
+
+.upload-meta p {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.card-meta {
+  color: rgba(55, 38, 24, 0.82);
+  margin-top: 0.75rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.posted-date {
+  margin: 0.6rem 0 0;
+  text-align: right;
+  font-size: 0.8rem;
+  color: rgba(62, 44, 29, 0.72);
+}
+
+.chip-row {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.chip {
+  display: inline-block;
+  background: rgba(159, 79, 42, 0.12);
+  color: var(--accent-deep);
+  border-radius: 999px;
+  padding: 0.2rem 0.52rem;
+  font-size: 0.74rem;
+}
+
+.chip.feature {
+  background: rgba(47, 110, 73, 0.15);
+  color: var(--success);
+}
+
+.pen-classic,
+.pen-classic p,
+.pen-classic h3,
+.pen-classic .card-meta {
+  font-family: "Caveat", "Bradley Hand", "Comic Sans MS", cursive;
+}
+
+.pen-marker,
+.pen-marker p,
+.pen-marker h3,
+.pen-marker .card-meta {
+  font-family: "Patrick Hand", "Chalkboard SE", "Trebuchet MS", sans-serif;
+}
+
+.pen-fountain,
+.pen-fountain p,
+.pen-fountain h3,
+.pen-fountain .card-meta {
+  font-family: "Shadows Into Light", "Noteworthy", "Brush Script MT", cursive;
+}
+
+.pen-gel,
+.pen-gel p,
+.pen-gel h3,
+.pen-gel .card-meta {
+  font-family: "Kalam", "Segoe Print", cursive;
+}
+
+.note-sunshine {
+  --note-top: #f8efad;
+  --note-bottom: #e5d484;
+  border-color: rgba(168, 136, 58, 0.72);
+}
+
+.note-sky {
+  --note-top: #d3eff7;
+  --note-bottom: #acd7e5;
+  border-color: rgba(80, 131, 156, 0.58);
+}
+
+.note-blossom {
+  --note-top: #ffe0ea;
+  --note-bottom: #f0c1d2;
+  border-color: rgba(174, 105, 130, 0.55);
+}
+
+.note-mint {
+  --note-top: #dff1d4;
+  --note-bottom: #c7e2b5;
+  border-color: rgba(106, 153, 86, 0.55);
+}
+
+.note-lavender {
+  --note-top: #ece4fa;
+  --note-bottom: #d9cbed;
+  border-color: rgba(127, 106, 167, 0.52);
+}
+
+/* Use the same warm light and fine fibres on the sample, draft and finished note. */
+.folded-paper,
+.tribute-message-input {
+  background:
+    radial-gradient(ellipse at 15% 0, #ffffff50, transparent 67%),
+    repeating-linear-gradient(6deg, #fff1 0 1px, transparent 1px 3px),
+    linear-gradient(166deg, var(--note-top), var(--note-bottom));
+}
+
+.folded-paper {
+  --fold: 19px;
+  position: relative;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%);
+  border-radius: 3px;
+  box-shadow: inset 0 1px #fff8, inset 0 -8px 22px #6441200a;
+}
+
+.folded-paper::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: var(--fold);
+  height: var(--fold);
+  border-radius: 4px 0 0;
+  background: linear-gradient(135deg, #fffc, var(--note-bottom) 65%);
+  box-shadow: -2px -2px 4px #48362030;
+  pointer-events: none;
+}
+
+.note-sheet {
+  padding: 1.85rem 1.35rem 1.35rem;
+  color: #382822;
+  overflow-wrap: anywhere;
+  font-size: 1.32rem;
+  line-height: 1.42;
+}
+
+.pen-classic .note-sheet {
+  font-size: 1.48rem;
+}
+
+.note-sheet h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.2em;
+  line-height: 1.22;
+}
+
+.note-sheet .chip {
+  display: block;
+  width: fit-content;
+  margin-bottom: 0.7rem;
+  font-family: "Manrope", sans-serif;
+  color: #2e4a35;
+}
+
+.note-sheet .note-body {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.note-sheet .card-meta {
+  margin: 1em 0 0;
+  font-size: 0.95em;
+  text-align: right;
+}
+
+.note-sheet .posted-date {
+  display: block;
+  margin-top: 0.18rem;
+  font: 500 0.76rem/1.5 "Manrope", sans-serif;
+  color: #564941;
+}
+
+.note-sheet .card-photo-frame {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 1rem;
+  border: none;
+  border-radius: 2px;
+  padding: 7px 7px 13px;
+  box-shadow: 0 3px 8px #49372729;
+}
+
+.note-sheet .framed-photo {
+  width: auto;
+  max-height: 15rem;
+  border-radius: 0;
+}

@@ -14,6 +14,7 @@ export const PEN_STYLES: Array<{ value: WallPenStyle; label: string; className: 
   { value: "fountain", label: "Fountain Pen", className: "pen-fountain" }
 ];
 
+/** Share the selected paper gradient across the picker, draft, wall and reader. */
 export function toStickyNoteStyle(value: WallNoteColor): CSSProperties {
   if (value === "sky") {
     return {

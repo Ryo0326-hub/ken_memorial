@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ParticleButton } from "@/components/ui/particle-button";
 import { AdminAiPanel } from "@/features/admin/components/AdminAiPanel";
 import { ModerationQueue } from "@/features/admin/components/ModerationQueue";
@@ -10,7 +11,7 @@ import type { ModerationFilter } from "@/features/admin/types";
 export function AdminDashboardPage({ token, onNavigate, onLogout }: {
   token: string; onNavigate: (path: string) => void; onLogout: () => void;
 }) {
-  const { statusFilter, setStatusFilter, tributes, selectedTribute, selectTribute, patchForm, setPatchForm,
+  const { page, setPage, hasNext, statusFilter, setStatusFilter, tributes, selectedTribute, selectTribute, patchForm, setPatchForm,
     error, loading, saving, runQuickAction, savePatch, runAiAction } = useModeration(token, onLogout);
   useEffect(() => { if (!token) onNavigate("/admin/login"); }, [token, onNavigate]);
   if (!token) return null;
@@ -35,7 +36,7 @@ export function AdminDashboardPage({ token, onNavigate, onLogout }: {
       <div className="filters">
         <label>
           Status
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as ModerationFilter)}>
+          <select disabled={saving} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as ModerationFilter)}>
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
@@ -43,6 +44,15 @@ export function AdminDashboardPage({ token, onNavigate, onLogout }: {
             <option value="all">All</option>
           </select>
         </label>
+        {(page > 1 || hasNext) && (
+          <>
+            <Button type="button" size="sm" variant="soft" disabled={loading || saving || page === 1}
+              onClick={() => setPage(page - 1)}>Previous</Button>
+            <span>Page {page}</span>
+            <Button type="button" size="sm" variant="soft" disabled={loading || saving || !hasNext}
+              onClick={() => setPage(page + 1)}>Next</Button>
+          </>
+        )}
       </div>
 
       {loading && <p>Loading moderation queue...</p>}

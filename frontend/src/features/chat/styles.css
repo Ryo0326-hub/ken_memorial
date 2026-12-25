@@ -3,7 +3,6 @@
 .ai-consent-card,
 .admin-ai-memory-card,
 .admin-ai-card,
-.chat-notice,
 .chat-resting {
   border: 1px solid rgba(95, 111, 83, 0.3);
   border-radius: var(--control-radius-lg);
@@ -116,40 +115,11 @@
   color: #8b2b2b;
 }
 
-.chat-notice {
-  display: block;
-  margin-top: 1.5rem;
-  padding: clamp(1rem, 3vw, 1.5rem);
-  background: linear-gradient(145deg, rgba(255, 250, 231, 0.94), rgba(235, 242, 220, 0.9));
-}
-
-.chat-notice-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.55rem;
-}
-
-.chat-notice-alert-icon {
-  display: block;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  object-fit: contain;
-}
-
-.chat-notice-title-row h2 {
-  margin: 0;
-  font-family: "Kalam", cursive;
-  line-height: 1.1;
-}
-
 .chat-resting h2 {
   margin: 0 0 0.5rem;
   font-family: "Kalam", cursive;
 }
 
-.chat-notice p,
 .chat-resting p {
   margin: 0;
   line-height: 1.65;
