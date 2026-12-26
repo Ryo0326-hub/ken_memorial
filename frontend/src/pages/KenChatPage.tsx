@@ -10,7 +10,7 @@ export function KenChatPage({ onNavigate, active = true, onStart }: {
   active?: boolean;
   onStart?: () => void;
 }) {
-  const { config, turns, draft, setDraft, loading, sending, streamStatus, error, retryMessage,
+  const { config, starters, turns, draft, setDraft, loading, sending, streamStatus, error, retryMessage,
     feedbackSent, isRatingPending, isReportPending, reportRequestId, reportComment, setReportComment, attachExchange, setAttachExchange, lastAssistant,
     reconnect, startOver, cancel, sendMessage, sendFeedback, openReport, closeReport } = useKenChat(active);
 
@@ -75,7 +75,7 @@ export function KenChatPage({ onNavigate, active = true, onStart }: {
 
           {turns.length === 0 ? (
             <div className="starter-prompts" aria-label="Conversation starters">
-              {config.starter_prompts.map((prompt) => (
+              {starters.map((prompt) => (
                 <button key={prompt} type="button" onClick={() => setDraft(prompt)}>{prompt}</button>
               ))}
             </div>

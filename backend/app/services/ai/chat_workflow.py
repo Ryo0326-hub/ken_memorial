@@ -17,7 +17,19 @@ STARTER_PROMPTS = [
     "What sports did Ken enjoy?",
     "What kind of friend was Ken?",
     "Where did Ken live and go to school?",
-    "Tell me about a memory someone shared about Ken.",
+    "What’s a favorite memory someone shared about Ken?",
+    "What made Ken laugh?",
+    "How did Ken spend time with his friends?",
+    "What little things remind people of Ken?",
+    "What was Ken like as a classmate?",
+    "What did Ken enjoy doing in his free time?",
+    "What do people miss about Ken?",
+    "Is there a story about Ken that makes someone smile?",
+    "How do people describe Ken’s sense of humor?",
+    "What places bring back memories of Ken?",
+    "What did Ken love talking about?",
+    "Has anyone shared a moment when Ken helped them?",
+    "What do people remember about first meeting Ken?",
 ]
 ANSWER_UNAVAILABLE = (
     "The memory guide couldn't reach the approved sources just now. Please try again later."

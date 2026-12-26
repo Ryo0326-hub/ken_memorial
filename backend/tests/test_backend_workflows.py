@@ -179,6 +179,10 @@ def test_chat_stream_and_feedback_use_the_same_contract(
     api_client.post(f"{prefix}/admin/ai/personas/{persona['id']}/activate", headers=admin_headers)
     config = api_client.get(f"{prefix}/ai-chat/config").json()
     assert config["enabled"] and config["persona_version"] == 1
+    # Two full sets allow the guide to refresh without repeating a suggestion.
+    starters = config["starter_prompts"]
+    assert len(set(starters)) == len(starters) >= 8
+    assert all(0 < len(prompt.strip()) <= config["max_message_characters"] for prompt in starters)
     payload = {"session_id": "synthetic-session-1", "message": "What activities are documented?"}
     reply = api_client.post(f"{prefix}/ai-chat/messages", json=payload)
     assert reply.status_code == 200 and reply.json()["message"] == "Synthetic checked answer."

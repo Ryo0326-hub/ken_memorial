@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getChatConfig, streamChatMessage, submitChatFeedback } from "./api";
 import { clearHistory, getSessionId, makeId, readTurns, saveTurns } from "./history";
+import { nextStarterPrompts } from "./starterPrompts";
 import { consumeChatStream } from "./stream";
 import type { ChatConfig, ChatTurn, FeedbackRating } from "./types";
 
@@ -29,6 +30,7 @@ function waitForWordReveal(signal: AbortSignal): Promise<void> {
 /** Own conversation state, cancellation and feedback. No component markup. */
 export function useKenChat(pageActive: boolean) {
   const [config, setConfig] = useState<ChatConfig | null>(null);
+  const [starters, setStarters] = useState<string[]>([]);
   const [turns, setTurns] = useState<ChatTurn[]>(readTurns);
   const [draft, setDraft] = useState("");
   const [connectionAttempt, setConnectionAttempt] = useState(0);
@@ -48,6 +50,12 @@ export function useKenChat(pageActive: boolean) {
   const [pendingFeedbackState, setPendingFeedbackState] = useState<ReadonlySet<string>>(() => new Set());
   const isRatingPending = (id: string) => pendingFeedbackState.has(`rating:${id}`);
   const isReportPending = (id: string) => pendingFeedbackState.has(`report:${id}`);
+
+  // Only draw on entry to an empty guide. Typing never reshuffles the buttons.
+  const showStarters = pageActive && config?.enabled && turns.length === 0;
+  useEffect(() => {
+    if (showStarters && config) setStarters(nextStarterPrompts(config.starter_prompts));
+  }, [showStarters, config]);
 
   useEffect(() => {
     function skipBackgroundAnimation() {
@@ -121,7 +129,9 @@ export function useKenChat(pageActive: boolean) {
     setStreamStatus("");
   }
 
+  /** Reset the conversation, or refresh the suggestions if it is already empty. */
   function startOver() {
+    if (showStarters && config) setStarters(nextStarterPrompts(config.starter_prompts));
     generation.current++;
     cancel();
     pendingFeedback.current.clear();
@@ -222,7 +232,7 @@ export function useKenChat(pageActive: boolean) {
   }
 
   const lastAssistant = useMemo(() => [...turns].reverse().find(turn => turn.role === "assistant" && turn.request_id), [turns]);
-  return { config, turns, draft, setDraft, loading, sending, streamStatus, error, retryMessage,
+  return { config, starters, turns, draft, setDraft, loading, sending, streamStatus, error, retryMessage,
     feedbackSent, isRatingPending, isReportPending, reportRequestId, reportComment, setReportComment, attachExchange, setAttachExchange, lastAssistant,
     reconnect, startOver, cancel, sendMessage, sendFeedback, openReport, closeReport };
 }

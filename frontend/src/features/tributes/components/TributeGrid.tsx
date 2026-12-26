@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 /** Fit variable-height paper into small row tracks without changing the API or keyboard order. */
-export function TributeGrid({ children }: { children: ReactNode }) {
+export function TributeGrid({ children, busy }: { children: ReactNode; busy: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const grid = ref.current;
@@ -20,5 +20,5 @@ export function TributeGrid({ children }: { children: ReactNode }) {
     grid.style.rowGap = "0";
     return () => observer.disconnect();
   }, [children]);
-  return <div ref={ref} className="tribute-grid">{children}</div>;
+  return <div ref={ref} className="tribute-grid" aria-busy={busy}>{children}</div>;
 }

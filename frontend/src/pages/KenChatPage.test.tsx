@@ -15,6 +15,29 @@ it("opens directly into chat without requiring or recording an acknowledgement",
   expect(localStorage.length).toBe(0);
 });
 
+it("rotates four distinct questions on a fresh chat and keeps them steady while drafting", async () => {
+  const pool = Array.from({ length: 12 }, (_, index) => "Question " + index + "?");
+  mockApi(url => url.pathname === "/api/ai-chat/config"
+    ? jsonResponse({ ...chatConfig, starter_prompts: [...pool, ...pool] }) : undefined);
+  const user = userEvent.setup();
+  const view = render(<KenChatPage onNavigate={vi.fn()} />);
+  const questions = () => screen.getAllByRole("button", { name: /^Question/ }).map(button => button.textContent);
+  await screen.findByRole("textbox");
+  const first = questions();
+  expect(first).toHaveLength(4);
+  expect(new Set(first).size).toBe(4);
+  await user.click(screen.getAllByRole("button", { name: /^Question/ })[0]);
+  expect(screen.getByRole("textbox")).toHaveValue(first[0]);
+  expect(questions()).toEqual(first);
+  await user.click(screen.getByRole("button", { name: /Start over/i }));
+  const second = questions();
+  expect(new Set([...first, ...second]).size).toBe(8);
+  view.unmount();
+  render(<KenChatPage onNavigate={vi.fn()} />);
+  await screen.findByRole("textbox");
+  expect(new Set([...second, ...questions()]).size).toBe(8);
+});
+
 it("retries a failed request without including the question twice", async () => {
   const attempts: unknown[] = [];
   mockApi((url, init) => {

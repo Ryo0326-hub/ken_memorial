@@ -4,7 +4,8 @@ import { TributeFilter } from "./TributeFilter";
 import { PhotoViewer } from "./PhotoViewer";
 import { TributeGrid } from "./TributeGrid";
 import type { WallTribute } from "../types";
-import { LOADING_TRIBUTE_PLACEHOLDERS, toStickyNoteStyle } from "../noteStyles";
+import { LOADING_TRIBUTE_PLACEHOLDERS } from "../noteStyles";
+import { LoadingNote } from "./LoadingNote";
 import { useTributes } from "../useTributes";
 import { TributeCard } from "./TributeCard";
 import { TributeDetailDialog } from "./TributeDetailDialog";
@@ -25,28 +26,18 @@ export function TributeWall() {
         <TributeFilter value={anonymous} onChange={setAnonymous} />
       </div>
 
-      {loading && tributes.length === 0 && <span className="sr-only" role="status">Loading tributes</span>}
-      {!loading && !error && tributes.length === 0 && (
+      {loading && <span className="sr-only" role="status">{tributes === null ? "Loading tributes" : "Updating tributes"}</span>}
+      {tributes?.length === 0 && (
         <p className="empty">No approved tributes match this filter yet.</p>
       )}
 
-      <TributeGrid>
-        {loading && tributes.length === 0 ? (
-          LOADING_TRIBUTE_PLACEHOLDERS.map((noteTone, index) => (
-            <article
-              aria-hidden="true"
-              className={`tribute-card loading-tribute-card note-${noteTone} pen-classic`}
-              key={`loading-tribute-${noteTone}-${index}`}
-              style={toStickyNoteStyle(noteTone)}
-            >
-              <svg viewBox="0 0 200 100" aria-hidden="true">
-                <path className="loading-note-line" pathLength="1"
-                  d="M4 12q14-12 22-5t32 0m-54 29q14-7 35-2t48-2 53 1 52-1M4 60q23-8 45-3t40-1 57 2M125 88q14-9 25-3t40-2" />
-              </svg>
-            </article>
+      <TributeGrid busy={loading}>
+        {loading && tributes === null ? (
+          LOADING_TRIBUTE_PLACEHOLDERS.map((tone, index) => (
+            <LoadingNote key={index} tone={tone} index={index} />
           ))
         ) : (
-          tributes.map(tribute => <TributeCard key={tribute.id} tribute={tribute} onExpand={setExpandedTribute} onImage={setLightboxImage} />)
+          tributes?.map(tribute => <TributeCard key={tribute.id} tribute={tribute} onExpand={setExpandedTribute} onImage={setLightboxImage} />)
         )}
       </TributeGrid>
 

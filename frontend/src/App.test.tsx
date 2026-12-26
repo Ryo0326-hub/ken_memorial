@@ -203,6 +203,47 @@ it("keeps login errors local and stores a successful login token", async () => {
 });
 
 
+it("uses quiet paper placeholders only for the first load", async () => {
+  const first = deferred<Response>();
+  mockApi(url => url.pathname === "/api/tributes" ? first.promise : undefined);
+  const { container } = render(<App />);
+  const paper = container.querySelector(".loading-tribute-card");
+  expect(paper?.querySelector("svg")).toBeNull();
+  expect(paper?.querySelectorAll(".loading-note-line")).toHaveLength(4);
+  expect(screen.getByText("Loading tributes")).toBeInTheDocument();
+  await act(async () => first.resolve(jsonResponse([])));
+  expect(paper).not.toBeInTheDocument();
+  expect(screen.getByText(/No approved tributes/)).toBeVisible();
+});
+
+it("keeps the last settled wall intact while switching filters, including empty results", async () => {
+  const named = deferred<Response>();
+  const anonymous = deferred<Response>();
+  mockApi(url => {
+    if (url.pathname !== "/api/tributes") return;
+    const filter = url.searchParams.get("anonymous");
+    return filter === "false" ? named.promise : filter === "true" ? anonymous.promise : jsonResponse([publicTribute()]);
+  });
+  const user = userEvent.setup();
+  const { container } = render(<App />);
+  const note = await screen.findByText("A synthetic memory");
+  await user.click(screen.getByRole("radio", { name: "Named" }));
+  expect(note).toBeVisible();
+  expect(container.querySelector(".tribute-grid")).toHaveAttribute("aria-busy", "true");
+  expect(container.querySelector(".loading-tribute-card")).toBeNull();
+  expect(screen.queryByText(/No approved tributes/)).toBeNull();
+  await act(async () => named.resolve(jsonResponse([])));
+  expect(note).not.toBeInTheDocument();
+  const empty = screen.getByText(/No approved tributes/);
+  await user.click(screen.getByRole("radio", { name: "Anonymous" }));
+  expect(empty).toBeVisible();
+  expect(container.querySelector(".loading-tribute-card")).toBeNull();
+  await act(async () => anonymous.resolve(jsonResponse([publicTribute()])));
+  expect(empty).not.toBeInTheDocument();
+  expect(screen.getByText("A synthetic memory")).toBeVisible();
+  expect(container.querySelector(".tribute-grid")).toHaveAttribute("aria-busy", "false");
+});
+
 it("keeps the newest wall filter results when an earlier request finishes late", async () => {
   const old = deferred<Response>();
   let oldSignal: AbortSignal | null | undefined;
