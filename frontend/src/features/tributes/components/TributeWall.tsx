@@ -31,7 +31,7 @@ export function TributeWall() {
         <p className="empty">No approved tributes match this filter yet.</p>
       )}
 
-      <TributeGrid busy={loading}>
+      <TributeGrid busy={loading} tributes={tributes}>
         {loading && tributes === null ? (
           LOADING_TRIBUTE_PLACEHOLDERS.map((tone, index) => (
             <LoadingNote key={index} tone={tone} index={index} />

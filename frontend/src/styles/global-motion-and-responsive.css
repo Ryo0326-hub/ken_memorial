@@ -47,7 +47,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-note-line,
   .particle-button--active,
   .particle-button--active .particle-button__icon {
     animation: none;

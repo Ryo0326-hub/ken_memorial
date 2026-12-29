@@ -242,3 +242,17 @@
   max-height: 15rem;
   border-radius: 0;
 }
+
+/* Reserve a stable thumbnail area before lazy photos decode. Keep the full
+   image visible inside the frame and leave the expanded reader unchanged. */
+.tribute-grid .card-photo-frame {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: calc(15rem + 20px);
+}
+
+.tribute-grid .card-photo-frame .framed-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
