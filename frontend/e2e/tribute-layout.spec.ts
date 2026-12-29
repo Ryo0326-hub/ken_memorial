@@ -21,6 +21,15 @@ for (const width of [320, 390, 430, 768, 1024, 1440]) {
     await page.goto("/");
     const wall = page.locator(".tribute-grid");
     await expect(wall.getByRole("article")).toHaveCount(6);
+    if (width < 640) {
+      // Keep the last note clear of the dotted edge when the single column has no trailing row gap.
+      const gap = await wall.getByRole("article").last().evaluate(note => {
+        const panel = note.closest(".content-panel")!;
+        return panel.getBoundingClientRect().bottom - parseFloat(getComputedStyle(panel).borderBottomWidth)
+          - note.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeGreaterThanOrEqual(16);
+    }
     const title = page.getByRole("heading", { name: "Tribute Wall" });
     const filter = page.getByRole("radiogroup", { name: "Filter tributes by author visibility" });
     await expect(page.locator(".home-tribute-wall .content-panel")).toHaveCSS("border-top-style", "dotted");

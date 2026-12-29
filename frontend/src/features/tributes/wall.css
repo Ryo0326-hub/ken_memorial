@@ -290,7 +290,7 @@ body:has(.home-tribute-wall) {
 
 @media (max-width: 639px) {
   .tribute-grid { grid-template-columns: minmax(0, 1fr); }
-  .home-tribute-wall .content-panel { border-width: 4px; padding: 1.25rem 0.9rem 0; }
+  .home-tribute-wall .content-panel { border-width: 4px; padding: 1.25rem 0.9rem; }
   .tribute-grid > .tribute-card { --tilt: 0deg; }
 }
 
